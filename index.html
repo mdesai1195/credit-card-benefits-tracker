@@ -1,0 +1,2385 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>* { -webkit-font-smoothing: antialiased; } body { background: #e8eef4; margin: 0; display: flex; justify-content: center; min-height: 100vh; padding: 20px 0; }</style>
+</head><body><div id="root"></div><script type="text/babel">
+const { useState } = React;
+
+// ─── MOCK DATA ───────────────────────────────────────────────────────────────
+
+const ALL_CARDS = {
+  csr:     { id: "csr",     name: "Chase Sapphire Reserve",   short: "CSR",       issuer: "Chase",            annualFee: 550, color: "from-slate-700 to-slate-900",   badge: "bg-slate-800" },
+  amex:    { id: "amex",    name: "Amex Platinum",            short: "Amex Plat", issuer: "American Express", annualFee: 695, color: "from-gray-600 to-gray-900",     badge: "bg-gray-800"  },
+  csp:     { id: "csp",     name: "Chase Sapphire Preferred", short: "CSP",       issuer: "Chase",            annualFee: 95,  color: "from-blue-700 to-blue-900",     badge: "bg-blue-800"  },
+  amexgold:{ id: "amexgold",name: "Amex Gold",                short: "Amex Gold", issuer: "American Express", annualFee: 250, color: "from-yellow-600 to-yellow-800", badge: "bg-yellow-700"},
+  venturex:{ id: "venturex",name: "Capital One Venture X",    short: "Venture X", issuer: "Capital One",      annualFee: 395, color: "from-indigo-700 to-indigo-900", badge: "bg-indigo-800"},
+};
+
+const INITIAL_BENEFITS = {
+  csr: [
+    { id:"csr_travel",         name:"$300 Annual Travel Credit",              icon:"✈️",  value:300, used:150, type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Use for any travel purchase — flights, hotels, rideshares, parking, tolls. Credit applies automatically with no activation needed.", tips:[{text:"Book through Chase portal for tracking",votes:891},{text:"Airbnb & VRBO bookings apply automatically",votes:654},{text:"Uber rides count toward the travel credit",votes:423}], socialProof:"94% of users claim this benefit", tripRelevant:true },
+    { id:"csr_doordash_dashpass", name:"DoorDash DashPass Activation",         icon:"🍔",  value:120, used:0,   type:"one_time",    expiresInDays:672, status:"active", category:"dining",       strategy:"Activate your complimentary DashPass membership (worth $120/year) by 12/31/2027. Add your CSR as the default payment method on DoorDash or Caviar, then click the activation button. After the complimentary period ends you'll be auto-charged monthly — cancel anytime.", tips:[{text:"Add CSR as default payment on DoorDash first, then tap the activation button — order matters",votes:534},{text:"Works on both DoorDash and Caviar — use the same login credentials on both apps",votes:312},{text:"After 12/31/2027 you'll be auto-charged monthly — cancel before then if you don't want to continue",votes:234}], socialProof:"41% of CSR holders haven't activated DashPass yet", tripRelevant:false },
+    { id:"csr_doordash_credits",  name:"DoorDash Monthly Credits ($25/mo)",    icon:"🛒",  value:300, used:0,   type:"monthly",     expiresInDays:6,   status:"active", category:"dining",       strategy:"$25 in credits each month: one $5-off restaurant order + two separate $10-off non-restaurant orders (groceries, convenience, retail). Each discount applies to one order — unused value is forfeited at month end and does not roll over. Requires DashPass to be activated first.", tips:[{text:"All three credits reset on the 1st — set a monthly reminder or you'll lose them",votes:445},{text:"The two $10 non-restaurant credits must be used on separate orders — 7-Eleven and Walgreens qualify",votes:352},{text:"$5 restaurant and $10 grocery credits can be used in the same month on different orders",votes:267},{text:"Not valid on alcohol in some states or for gift card purchases",votes:189}], socialProof:"Only 31% of users claim all three monthly credits", tripRelevant:false },
+    { id:"csr_edit",           name:"The Edit Hotel Credits",                 icon:"🏨",  value:500, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Book curated hotels through The Edit by Chase Travel. $250 per transaction max, two-night minimum stay required.", tips:[{text:"Two night minimum required",votes:312},{text:"Earn hotel loyalty points on top of the credit",votes:234},{text:"Stack $250 Edit credit + $250 IHG Select credit",votes:189}], socialProof:"67% of users haven't discovered The Edit", tripRelevant:true },
+    { id:"csr_hotel_chains",   name:"Select Hotel Chains Credit (2026)",      icon:"🏩",  value:250, used:0,   type:"annual",      expiresInDays:311, status:"active", category:"travel",       strategy:"Book IHG, Omni, Virgin Hotels, Montage, Pendry, Minor, or Pan Pacific through Chase Travel portal. Valid 2026 only.", tips:[{text:"Best for IHG properties — 6000+ hotels worldwide",votes:412},{text:"Two night minimum stay required",votes:287},{text:"Valid only through Dec 31, 2026 — use it!",votes:234}], socialProof:"72% of users haven't used this 2026-only credit", tripRelevant:true },
+    { id:"csr_dining_tables",  name:"Sapphire Exclusive Tables Dining Credit",icon:"🍽️",  value:300, used:0,   type:"semi_annual", expiresInDays:128, status:"active", category:"dining",       strategy:"Book restaurants via OpenTable Sapphire Exclusive Tables. $150 per 6-month period (Jan-Jun, Jul-Dec).", tips:[{text:"Book via OpenTable through Chase portal for tracking",votes:367},{text:"Reserve through Sapphire tab in Chase app",votes:245},{text:"$150 per period — don't let it expire!",votes:198}], socialProof:"58% of users miss the semi-annual credit", tripRelevant:false },
+    { id:"csr_priority_pass",  name:"Priority Pass Select Membership",        icon:"🛫",  value:469, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Activate membership, then show app or card at 1,300+ airport lounges worldwide. Must activate first at chase.com/prioritypass!", tips:[{text:"Download Priority Pass app to find lounges easily",votes:1243},{text:"Guest access is $32/person — still cheaper than walk-up",votes:876},{text:"Plaza Premium lounges in Asia are excellent",votes:432}], socialProof:"67% of users haven't activated yet", tripRelevant:true },
+    { id:"csr_chase_lounge",   name:"Chase Sapphire Lounge Access",           icon:"🛋️",  value:200, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Free access to Chase-branded lounges in Boston, NYC (2), Philadelphia, Phoenix, San Diego, and more airports.", tips:[{text:"Elevated food and beverage options included",votes:567},{text:"Check Chase app for latest lounge locations",votes:423},{text:"No reservation needed — walk right in",votes:312}], socialProof:"43% of users don't know these lounges exist", tripRelevant:true },
+    { id:"csr_maple_leaf",     name:"Air Canada Maple Leaf Lounge",           icon:"🍁",  value:236, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Access Maple Leaf Lounges and Cafes in US, Canada, Europe when flying on Star Alliance carriers.", tips:[{text:"Access requires same-day Star Alliance boarding pass",votes:312},{text:"Available at 30+ airports worldwide",votes:234},{text:"Great option when Priority Pass lounge isn't available",votes:189}], socialProof:"81% of users have never used this lounge access", tripRelevant:true },
+    { id:"csr_global_entry",   name:"Global Entry / TSA PreCheck Credit",     icon:"🛂",  value:120, used:0,   type:"one_time",    expiresInDays:298, status:"active", category:"travel",       strategy:"Apply for Global Entry ($120), TSA PreCheck ($78), or NEXUS. Pay with CSR and the credit posts automatically.", tips:[{text:"Global Entry includes TSA PreCheck — only $20 more",votes:712},{text:"Apply 2-3 months ahead — interviews book out fast",votes:567},{text:"Can pay for a family member's renewal too",votes:389}], socialProof:"52% of users have never claimed this", tripRelevant:true },
+    { id:"csr_stubhub",        name:"StubHub + viagogo Credit",               icon:"🎫",  value:300, used:0,   type:"semi_annual", expiresInDays:128, status:"active", category:"entertainment", strategy:"Get $150 credit Jan-Jun and $150 Jul-Dec for StubHub and viagogo ticket purchases. Activation required.", tips:[{text:"Activation required — don't forget to enroll",votes:445},{text:"Credit applies within 2 billing cycles",votes:312},{text:"Works on concerts, sports, theater, and more",votes:267}], socialProof:"61% of users haven't activated this benefit", tripRelevant:false },
+    { id:"csr_apple_tv",       name:"Apple TV+ Subscription",                 icon:"📺",  value:156, used:0,   type:"annual",      expiresInDays:487, status:"active", category:"entertainment", strategy:"Complimentary Apple TV+ ($12.99/month). Activate through Chase Mobile app by June 22, 2027.", tips:[{text:"Activate through Chase Mobile app",votes:534},{text:"Existing subscription will be paused automatically",votes:389},{text:"Access Apple Originals and exclusive content",votes:267}], socialProof:"44% of users haven't activated Apple TV+", tripRelevant:false },
+    { id:"csr_apple_music",    name:"Apple Music Subscription",               icon:"🎵",  value:132, used:0,   type:"annual",      expiresInDays:487, status:"active", category:"entertainment", strategy:"Complimentary Apple Music ($10.99/month). Activate through Chase Mobile app by June 22, 2027.", tips:[{text:"Activate through Chase Mobile app",votes:489},{text:"Access to 100M+ songs with spatial audio",votes:312},{text:"Share with family via Apple One bundle",votes:234}], socialProof:"49% of users haven't activated Apple Music", tripRelevant:false },
+    { id:"csr_peloton",        name:"Peloton Bonus Points",                  icon:"🚴",  value:0,   used:0,   type:"one_time",    expiresInDays:298, status:"active", category:"fitness",      strategy:"Earn 10x points on Peloton hardware and accessory purchases up to 50,000 bonus points (max $5,000 spend).", tips:[{text:"Maximize if planning a Peloton purchase anyway",votes:312},{text:"Hardware and accessories both qualify",votes:234},{text:"Use before December 2025 expiry",votes:189}], socialProof:"Only 15% of CSR users have claimed Peloton bonus points", tripRelevant:false },
+    { id:"csr_lyft_pink",      name:"Lyft Pink All-Access",                   icon:"🚗",  value:120, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"rideshare",    strategy:"Get 2 years of Lyft Pink All-Access with priority pickup. Earn 10x points on every Lyft ride.", tips:[{text:"Only worth activating if you Lyft 4+ times per month",votes:312},{text:"Includes priority pickup and price-drop protection",votes:234},{text:"10x points adds up fast for frequent riders",votes:189}], socialProof:"38% of users never activated Lyft Pink", tripRelevant:false },
+    { id:"csr_instacart",      name:"Instacart+ Membership + Credits",        icon:"🛒",  value:180, used:0,   type:"monthly",     expiresInDays:6,   status:"active", category:"shopping",     strategy:"Complimentary Instacart+ membership. Additional $15 monthly statement credit through July 2026 — expires each month!", tips:[{text:"Use monthly $15 credit or lose it — expires end of month",votes:567},{text:"Free delivery on first order of every day",votes:423},{text:"Credit auto-applies to Instacart purchases",votes:289}], socialProof:"55% of users miss the monthly Instacart credit", tripRelevant:false },
+    { id:"csr_travel_designer",name:"Reserve Travel Designer Service",        icon:"🗺️",  value:300, used:0,   type:"per_trip",    expiresInDays:298, status:"active", category:"travel",       strategy:"Personalized travel planning valued at $300/trip — expert itinerary building, VIP restaurant access, and destination intel.", tips:[{text:"Use for complex international trips",votes:245},{text:"Book 3+ months out for best availability",votes:189},{text:"Available through Chase concierge",votes:145}], socialProof:"89% of users have never used this service", tripRelevant:true },
+    { id:"csr_no_ftf",         name:"No Foreign Transaction Fees",            icon:"🌍",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"travel",       strategy:"Use card internationally without 3% foreign transaction fee. Saves ~$150 on $5,000 international spend.", tips:[{text:"Essential for international travel",votes:654},{text:"Always use CSR over cash abroad",votes:412},{text:"Works at ATMs too — no withdrawal fee",votes:267}], socialProof:"Active benefit for every international trip", tripRelevant:true },
+    { id:"csr_trip_cancel",    name:"Trip Cancellation Insurance",            icon:"🛡️",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $10,000/traveler, $20,000/trip for prepaid non-refundable travel if cancelled due to illness, weather, etc.", tips:[{text:"Covers sickness, severe weather, and other situations",votes:489},{text:"Must charge trip to CSR to activate coverage",votes:367},{text:"File claim within 60 days of cancellation",votes:245}], socialProof:"Automatic coverage when you book with CSR", tripRelevant:true },
+    { id:"csr_trip_delay",     name:"Trip Delay Insurance",                   icon:"⏰",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Coverage for meals, lodging, essentials if trip delayed 12+ hours or requires overnight stay. Up to $500/ticket.", tips:[{text:"12-hour delay minimum or overnight stay required",votes:312},{text:"Save all receipts — required for reimbursement",votes:245},{text:"Up to $500 per ticket covered",votes:189}], socialProof:"Automatic coverage on CSR-booked travel", tripRelevant:true },
+    { id:"csr_baggage_delay",  name:"Baggage Delay Insurance",                icon:"🧳",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $100/day for 5 days for essentials if checked bags delayed 6+ hours on a common carrier.", tips:[{text:"6-hour delay minimum to qualify",votes:245},{text:"Covers clothing, toiletries, and essentials",votes:189},{text:"Get written delay notice from the carrier",votes:145}], socialProof:"Automatic coverage on CSR-booked flights", tripRelevant:true },
+    { id:"csr_lost_luggage",   name:"Lost Luggage Reimbursement",             icon:"🔍",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $3,000/traveler for lost, damaged, or stolen checked or carry-on bags.", tips:[{text:"Covers lost, damaged, or stolen luggage",votes:287},{text:"File claim with airline first, then Chase",votes:234},{text:"Keep itemized list of bag contents",votes:178}], socialProof:"Automatic coverage on CSR-booked travel", tripRelevant:true },
+    { id:"csr_rental_car",     name:"Primary Rental Car Coverage",            icon:"🚙",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Primary collision and theft coverage for rentals worldwide — decline the rental company's collision insurance.", tips:[{text:"Primary coverage — files before your personal auto insurance",votes:654},{text:"Decline rental company's CDW to save $15-30/day",votes:523},{text:"Covers damage AND theft on rentals",votes:312}], socialProof:"Use every time you rent a car with CSR", tripRelevant:true },
+    { id:"csr_whoop",          name:"WHOOP Wellness Credit",                  icon:"💪",  value:359, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"fitness",      strategy:"Activate in Chase Offers before purchasing WHOOP membership — credit won't apply retroactively.", tips:[{text:"Activate in Chase Offers BEFORE purchasing — credit won't apply otherwise",votes:534},{text:"Must activate the offer first through Chase app",votes:378},{text:"New WHOOP 4.0 and accessories qualify",votes:245}], socialProof:"Only 18% of users have claimed this fitness credit", tripRelevant:false },
+    { id:"csr_calm",           name:"Calm Premium Credit",                    icon:"🧘",  value:70,  used:0,   type:"annual",      expiresInDays:298, status:"active", category:"fitness",      strategy:"Activate in Chase Offers before purchasing Calm Premium — $69.99/year nearly free with the credit.", tips:[{text:"Activate in Chase Offers BEFORE purchasing",votes:312},{text:"$69.99/year for Calm Premium — nearly free",votes:245},{text:"Meditation, sleep, and focus content included",votes:189}], socialProof:"76% of users haven't claimed Calm credit", tripRelevant:false },
+    { id:"csr_prenuvo",        name:"Prenuvo MRI Scan Credit",                icon:"🏥",  value:500, used:0,   type:"one_time",    expiresInDays:298, status:"active", category:"fitness",      strategy:"$500 credit after spending $2,499+ on a Prenuvo whole-body MRI scan. Activate in Chase Offers FIRST.", tips:[{text:"Activate in Chase Offers BEFORE booking",votes:289},{text:"Prenuvo whole-body MRI catches early health issues",votes:212},{text:"Book online at prenuvo.com — multiple locations",votes:178}], socialProof:"92% of users haven't used this health benefit", tripRelevant:false },
+    { id:"csr_function",       name:"Function Health Membership",             icon:"🔬",  value:100, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"fitness",      strategy:"Activate in Chase Offers before purchasing Function Health membership for comprehensive lab testing.", tips:[{text:"Activate in Chase Offers BEFORE purchasing",votes:234},{text:"100+ biomarkers tested per panel",votes:178},{text:"At-home blood draw available in many cities",votes:145}], socialProof:"88% of users haven't claimed this health benefit", tripRelevant:false },
+  ],
+  csp: [
+    { id:"csp_hotel",          name:"$50 Annual Hotel Credit",                icon:"🏨",  value:50,  used:0,   type:"annual",      expiresInDays:220, status:"active", category:"travel",       strategy:"Automatic $50 statement credit for hotel stays booked through Chase Travel portal each anniversary year.", tips:[{text:"Easy way to offset half the annual fee",votes:213},{text:"Must book through Chase Travel portal",votes:189},{text:"2-night minimum stay required",votes:145}], socialProof:"52% of users miss this annually", tripRelevant:true },
+    { id:"csp_anniversary",    name:"10% Anniversary Bonus Points",           icon:"🎁",  value:0,   used:0,   type:"annual",      expiresInDays:220, status:"active", category:"rewards",      strategy:"Earn bonus points equal to 10% of total purchases made the previous year — automatic reward for loyal card use.", tips:[{text:"Rewards consistent card usage throughout the year",votes:189},{text:"Points post automatically on anniversary date",votes:145},{text:"Encourages putting more spend on the card",votes:112}], socialProof:"Automatic annual reward for consistent card use", tripRelevant:false },
+    { id:"csp_dashpass",       name:"DoorDash DashPass Membership",           icon:"🍔",  value:120, used:0,   type:"annual",      expiresInDays:487, status:"active", category:"dining",       strategy:"Complimentary DashPass for 12 months — $120 value. Activate by December 31, 2027 to claim.", tips:[{text:"Activate by December 31, 2027 deadline",votes:445},{text:"$0 delivery fees on qualifying DoorDash orders",votes:312},{text:"Link your CSP to DoorDash to activate",votes:234}], socialProof:"43% of CSP users haven't activated DashPass", tripRelevant:false },
+    { id:"csp_doordash_credits",name:"DoorDash Monthly Credits",              icon:"🍕",  value:120, used:0,   type:"monthly",     expiresInDays:6,   status:"active", category:"dining",       strategy:"Get $10 monthly promo credit for non-restaurant DoorDash orders through Dec 31, 2027. Expires monthly!", tips:[{text:"$10 per month expires end of month — don't forget!",votes:389},{text:"Works on convenience stores and grocery stores",votes:267},{text:"7-Eleven and Walgreens orders count",votes:198}], socialProof:"Only 29% of CSP users claim monthly credits", tripRelevant:false },
+    { id:"csp_lyft",           name:"Lyft Bonus Points",                      icon:"🚗",  value:0,   used:0,   type:"unlimited",   expiresInDays:220, status:"active", category:"rideshare",    strategy:"Earn 5x total points on Lyft rides through September 30, 2027 — better than the standard 2x travel rate.", tips:[{text:"5x rate better than standard 2x travel earn",votes:234},{text:"Use for airport rides to maximize points",votes:189},{text:"Applies automatically — no enrollment needed",votes:145}], socialProof:"Automatic on every Lyft ride paid with CSP", tripRelevant:false },
+    { id:"csp_peloton",        name:"Peloton Bonus Points",                   icon:"🚴",  value:0,   used:0,   type:"one_time",    expiresInDays:220, status:"active", category:"fitness",      strategy:"Earn 5x total points on Peloton equipment and accessories over $150 through 2027.", tips:[{text:"5x on purchases over $150 minimum",votes:189},{text:"Hardware and accessories both qualify",votes:145},{text:"Plan Peloton purchases to maximize this perk",votes:112}], socialProof:"Activate before your next Peloton purchase", tripRelevant:false },
+    { id:"csp_no_ftf",         name:"No Foreign Transaction Fees",            icon:"🌍",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"travel",       strategy:"Use internationally without 3% foreign transaction fee — saves ~$150 on $5,000 international spend.", tips:[{text:"Essential international travel benefit",votes:445},{text:"Saves ~3% on every international purchase",votes:312},{text:"Works at international ATMs too",votes:234}], socialProof:"Active benefit for every international trip", tripRelevant:true },
+    { id:"csp_trip_cancel",    name:"Trip Cancellation Insurance",            icon:"🛡️",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $10,000/traveler for prepaid non-refundable travel if cancelled due to illness, severe weather, etc.", tips:[{text:"Covers sickness, severe weather, and other situations",votes:378},{text:"Must charge trip to CSP to activate coverage",votes:289},{text:"File claim within 60 days of cancellation",votes:212}], socialProof:"Automatic coverage when you book with CSP", tripRelevant:true },
+    { id:"csp_trip_delay",     name:"Trip Delay Insurance",                   icon:"⏰",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Coverage for meals, hotels, and essentials if trip delayed 12+ hours or requires an overnight stay.", tips:[{text:"12-hour delay or overnight minimum required",votes:267},{text:"Save all receipts for reimbursement",votes:212},{text:"Up to $500 per ticket",votes:178}], socialProof:"Automatic coverage on CSP-booked travel", tripRelevant:true },
+    { id:"csp_baggage_delay",  name:"Baggage Delay Insurance",                icon:"🧳",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $100/day for 5 days for essentials if your checked bags are delayed 6+ hours.", tips:[{text:"6-hour minimum delay to qualify",votes:212},{text:"Covers clothing and essentials during delay",votes:178},{text:"Get written delay notice from carrier",votes:134}], socialProof:"Automatic coverage on CSP-booked flights", tripRelevant:true },
+    { id:"csp_lost_luggage",   name:"Lost Luggage Reimbursement",             icon:"🔍",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $3,000/traveler for lost, damaged, or stolen checked or carry-on bags.", tips:[{text:"File claim with airline first",votes:189},{text:"Primary carrier pays first, then Chase",votes:145},{text:"Document bag contents before travel",votes:112}], socialProof:"Automatic coverage on CSP-booked travel", tripRelevant:true },
+    { id:"csp_rental_car",     name:"Primary Rental Car Coverage",            icon:"🚙",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Primary collision/theft coverage when renting worldwide — decline the rental company's collision insurance.", tips:[{text:"Primary means files before personal auto insurance",votes:534},{text:"Decline rental company's CDW to save $15-30/day",votes:412},{text:"Covers damage AND theft on rentals",votes:289}], socialProof:"Use every time you rent a car with CSP", tripRelevant:true },
+    { id:"csp_purchase_protect",name:"Purchase Protection",                   icon:"🛍️",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Covers eligible purchases for accidental damage or theft within 90 days of purchase.", tips:[{text:"Must purchase with CSP card to activate",votes:178},{text:"Up to $500 per claim, $50,000 per year",votes:134},{text:"File claim within 30 days of loss",votes:112}], socialProof:"Active on all eligible CSP purchases", tripRelevant:false },
+    { id:"csp_ext_warranty",   name:"Extended Warranty",                      icon:"📋",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Extends manufacturer warranty by 1 additional year on eligible warranties of 3 years or less.", tips:[{text:"Automatic extension on eligible items",votes:234},{text:"Covers original manufacturer defects",votes:178},{text:"Keep purchase receipts for warranty claims",votes:134}], socialProof:"Automatic on all eligible CSP purchases", tripRelevant:false },
+    { id:"csp_whoop",          name:"WHOOP Wellness Credit",                  icon:"💪",  value:100, used:0,   type:"annual",      expiresInDays:220, status:"active", category:"fitness",      strategy:"Activate in Chase Offers before purchasing WHOOP membership — credit won't apply retroactively.", tips:[{text:"Activate in Chase Offers BEFORE purchasing — won't apply otherwise",votes:389},{text:"Must activate offer first through Chase app",votes:267},{text:"WHOOP 4.0 and accessories qualify",votes:198}], socialProof:"Only 22% of CSP users have claimed this", tripRelevant:false },
+    { id:"csp_calm",           name:"Calm Premium Credit",                    icon:"🧘",  value:70,  used:0,   type:"annual",      expiresInDays:220, status:"active", category:"fitness",      strategy:"Activate in Chase Offers before purchasing Calm Premium subscription — nearly free with the credit.", tips:[{text:"Activate in Chase Offers BEFORE purchasing",votes:245},{text:"$69.99/year subscription nearly free",votes:189},{text:"Meditation, sleep, and focus content",votes:145}], socialProof:"79% of CSP users haven't claimed Calm credit", tripRelevant:false },
+    { id:"csp_function",       name:"Function Health Membership",             icon:"🔬",  value:0,   used:0,   type:"annual",      expiresInDays:220, status:"active", category:"fitness",      strategy:"Activate in Chase Offers before purchasing Function Health membership for comprehensive lab testing.", tips:[{text:"Activate in Chase Offers BEFORE purchasing",votes:189},{text:"Comprehensive health testing included",votes:145},{text:"At-home blood draw in many cities",votes:112}], socialProof:"90% of CSP users haven't claimed this benefit", tripRelevant:false },
+  ],
+  amex: [
+    { id:"amex_hotel",         name:"$200 Hotel Credit",                      icon:"🏨",  value:200, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Book prepaid stays at Fine Hotels + Resorts or The Hotel Collection via Amex Travel for automatic $200 credit.", tips:[{text:"Book Fine Hotels + Resorts for best value — comes with noon check-in",votes:678},{text:"Stack FHR benefits for daily breakfast and $100 experience credit",votes:456},{text:"Two-night minimum stay required",votes:312}], socialProof:"61% of users don't book FHR hotels", tripRelevant:true },
+    { id:"amex_airline",       name:"$200 Airline Fee Credit",                icon:"✈️",  value:200, used:0,   type:"annual",      expiresInDays:15,  status:"active", category:"travel",       strategy:"Select one qualifying airline in your Amex account. Incidental fees (checked bags, seat upgrades, lounge day passes) auto-credit.", tips:[{text:"Select your airline at the start of each year in Amex account",votes:543},{text:"Checked bag fees, seat selection, and lounge day passes all count",votes:412},{text:"You can change your airline once per year in January",votes:287}], socialProof:"38% forget to select an airline first", tripRelevant:true },
+    { id:"amex_uber_cash",     name:"$200 Uber Cash",                         icon:"🚖",  value:200, used:15,  type:"monthly",     expiresInDays:6,   status:"active", category:"rideshare",    strategy:"$15/month in Uber Cash (plus $20 in December = $200/year). Add Platinum card to Uber account to activate.", tips:[{text:"Add Platinum card to Uber account to activate",votes:789},{text:"$15 credit auto-loads each month — use it or lose it",votes:634},{text:"Works for both Uber rides and Uber Eats",votes:445}], socialProof:"29% of users miss monthly Uber credits", tripRelevant:false },
+    { id:"amex_uber_one",      name:"$120 Uber One Credit",                   icon:"⭐",  value:120, used:0,   type:"monthly",     expiresInDays:6,   status:"active", category:"rideshare",    strategy:"Pay for your Uber One membership with Platinum Card — $9.99/month auto-credited back as statement credit.", tips:[{text:"Enroll in Uber One and pay with Platinum card",votes:567},{text:"Includes 5% off rides and priority support",votes:412},{text:"Must keep auto-renewing to maintain credit",votes:289}], socialProof:"Only 34% of Amex Plat users use Uber One", tripRelevant:false },
+    { id:"amex_digital",       name:"$300 Digital Entertainment Credit",      icon:"📺",  value:300, used:25,  type:"monthly",     expiresInDays:6,   status:"active", category:"entertainment", strategy:"Up to $25/month at Disney+, Disney Bundle, ESPN+, Hulu, Peacock, NY Times, SiriusXM, or The Atlantic.", tips:[{text:"Enrollment required for each eligible service in Amex account",votes:892},{text:"Disney Bundle covers Disney+, Hulu, and ESPN+ — one payment triggers $25",votes:634},{text:"NY Times subscription ~$17/month — nearly free with this credit",votes:345}], socialProof:"29% of users miss monthly digital credits", tripRelevant:false },
+    { id:"amex_resy",          name:"$400 Resy Credit + Platinum Nights",     icon:"🍽️",  value:400, used:0,   type:"semi_annual", expiresInDays:128, status:"active", category:"dining",       strategy:"Up to $100/quarter ($400/year) in statement credits at Resy restaurants. Look for Resy badge in Amex app.", tips:[{text:"Enrollment required in Amex account",votes:534},{text:"Book through American Express app for automatic tracking",votes:412},{text:"$100 per quarter — set quarterly calendar reminders",votes:289}], socialProof:"48% of users miss the quarterly dining credit", tripRelevant:false },
+    { id:"amex_lululemon",     name:"$300 Lululemon Credit",                  icon:"👟",  value:300, used:0,   type:"semi_annual", expiresInDays:128, status:"active", category:"shopping",     strategy:"Up to $75/quarter ($300/year) at Lululemon stores and lululemon.com. Enrollment required.", tips:[{text:"Enrollment required in Amex account",votes:389},{text:"Works in-store and online at lululemon.com",votes:312},{text:"$75 per quarter — stock up on activewear!",votes:245}], socialProof:"55% of users miss the quarterly Lululemon credit", tripRelevant:false },
+    { id:"amex_clear",         name:"$209 CLEAR+ Credit",                     icon:"🛂",  value:209, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Pay for CLEAR+ membership with Platinum Card for an automatic $209 statement credit. One of the easiest credits!", tips:[{text:"One of the easiest credits to use if you travel",votes:789},{text:"CLEAR+ works at 50+ airports and venues",votes:634},{text:"Enroll family members for additional savings",votes:389}], socialProof:"71% of frequent travelers use CLEAR+ via Amex Plat", tripRelevant:true },
+    { id:"amex_global_entry",  name:"Global Entry / TSA PreCheck Credit",     icon:"🛃",  value:120, used:0,   type:"one_time",    expiresInDays:298, status:"active", category:"travel",       strategy:"Pay Global Entry ($120) or TSA PreCheck ($78) fee with Platinum Card for automatic statement credit.", tips:[{text:"Global Entry includes TSA PreCheck — best value at $120",votes:634},{text:"Apply 3+ months before travel — interviews book out",votes:489},{text:"Can pay for an authorized user's fee too",votes:312}], socialProof:"47% of users haven't claimed this", tripRelevant:true },
+    { id:"amex_priority_pass", name:"Priority Pass Select Membership",        icon:"🛫",  value:469, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Enroll through Amex Travel portal for access to 1,300+ airport lounges worldwide. Must enroll first!", tips:[{text:"Enrollment required through Amex Travel portal",votes:1089},{text:"Unlimited visits for card members",votes:876},{text:"Guest fees apply — check current policy",votes:567}], socialProof:"58% of Amex Plat users haven't enrolled in Priority Pass", tripRelevant:true },
+    { id:"amex_centurion",     name:"Centurion Lounge Access",                icon:"🛋️",  value:599, used:299, type:"unlimited",   expiresInDays:298, status:"active", category:"travel",       strategy:"Show your Amex Platinum at any Centurion Lounge — premium food, drinks, and spa services at 40+ airports.", tips:[{text:"2 free guests allowed — more than most premium cards",votes:1023},{text:"Arrive 3+ hours early — lounges get crowded on weekends",votes:891},{text:"JFK, DFW, and SFO are among the best locations",votes:567}], socialProof:"82% of users actively use Centurion Lounges", tripRelevant:true },
+    { id:"amex_fhr",           name:"Fine Hotels + Resorts Perks",            icon:"🌟",  value:200, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"travel",       strategy:"Book FHR through Amex Travel for guaranteed 4PM late checkout, noon check-in, daily breakfast for 2, and $100 experience credit.", tips:[{text:"Stack with $200 hotel credit for maximum value",votes:678},{text:"Daily breakfast for 2 + $100 experience credit + room upgrade",votes:534},{text:"Only available through Amex Travel portal",votes:389}], socialProof:"Only 39% of users book FHR properties", tripRelevant:true },
+    { id:"amex_walmart",       name:"$155 Walmart+ Credit",                   icon:"🛒",  value:155, used:0,   type:"monthly",     expiresInDays:6,   status:"active", category:"shopping",     strategy:"Enroll in Walmart+ and pay the $12.95/month membership with Platinum Card for automatic statement credit.", tips:[{text:"Walmart+ includes free delivery and Paramount+ subscription",votes:567},{text:"Also includes Peacock premium streaming",votes:423},{text:"Great alternative to Amazon Prime for grocery delivery",votes:312}], socialProof:"55% of users don't use this benefit", tripRelevant:false },
+    { id:"amex_no_ftf",        name:"No Foreign Transaction Fees",            icon:"🌍",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"travel",       strategy:"Use Platinum Card internationally without 3% foreign transaction fee — automatic, no setup needed.", tips:[{text:"No setup needed — automatic benefit",votes:534},{text:"Always prefer card over cash for best exchange rate",votes:412},{text:"Works at international ATMs too",votes:267}], socialProof:"Active benefit for every international trip", tripRelevant:true },
+    { id:"amex_trip_cancel",   name:"Trip Cancellation Insurance",            icon:"🛡️",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Reimbursement for prepaid non-refundable trip expenses if cancelled due to illness, injury, or other covered emergency.", tips:[{text:"Must charge trip to Platinum card to activate",votes:412},{text:"File claim as soon as possible after cancellation",votes:289},{text:"Covers up to $10,000 per trip",votes:234}], socialProof:"Automatic coverage when you book with Amex Plat", tripRelevant:true },
+    { id:"amex_rental_car",    name:"Car Rental Loss and Damage Insurance",   icon:"🚙",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Secondary coverage for damage or theft of rental cars when charged to Platinum Card.", tips:[{text:"Secondary coverage — files after personal auto insurance",votes:312},{text:"Decline rental company's CDW to potentially save $15-30/day",votes:245},{text:"Works on rentals charged to the card",votes:189}], socialProof:"Use every time you rent a car with Amex Plat", tripRelevant:true },
+  ],
+  amexgold: [
+    { id:"gold_dining_credit", name:"$120 Dining Credit",                     icon:"🍽️",  value:120, used:10,  type:"monthly",     expiresInDays:6,   status:"active", category:"dining",       strategy:"Up to $10/month at Grubhub, The Cheesecake Factory, Goldbelly, Wine.com, Five Guys, or Shake Shack.", tips:[{text:"Enrollment required for each partner in Amex account",votes:445},{text:"Grubhub is most flexible — use for any restaurant delivery",votes:389},{text:"Shake Shack in-app orders also qualify",votes:267}], socialProof:"34% of users miss the monthly dining credit", tripRelevant:false },
+    { id:"gold_uber_cash",     name:"$120 Uber Cash",                         icon:"🚗",  value:120, used:10,  type:"monthly",     expiresInDays:6,   status:"active", category:"rideshare",    strategy:"$10/month in Uber Cash auto-added when Gold Card is added to your Uber account. Credits expire monthly!", tips:[{text:"Add Gold card to Uber account to activate",votes:567},{text:"Credits expire each month — use them or lose them!",votes:489},{text:"Works for both Uber rides and Uber Eats",votes:345}], socialProof:"79% of users use Uber Cash monthly", tripRelevant:false },
+    { id:"gold_resy",          name:"$100 Resy Credit",                       icon:"🍴",  value:100, used:0,   type:"semi_annual", expiresInDays:128, status:"active", category:"dining",       strategy:"Up to $50 per 6-month period ($100/year) at eligible Resy restaurants. Look for Resy badge in Amex app.", tips:[{text:"Enrollment required in Amex account",votes:312},{text:"Look for Resy badge in the Amex app",votes:245},{text:"$50 per period — book a nice dinner!",votes:189}], socialProof:"52% of users miss the Resy credit", tripRelevant:false },
+    { id:"gold_dunkin",        name:"$84 Dunkin' Credit",                     icon:"☕",  value:84,  used:0,   type:"monthly",     expiresInDays:6,   status:"active", category:"dining",       strategy:"Up to $7/month at Dunkin' stores — covers most menu items including coffee, food, and merch. Enrollment required.", tips:[{text:"Enrollment required in Amex account",votes:234},{text:"Works in-store and through the Dunkin' app",votes:189},{text:"$7 covers 1-2 coffees per month easily",votes:145}], socialProof:"43% of users forget the monthly Dunkin' credit", tripRelevant:false },
+    { id:"gold_dining_4x",     name:"4x Points on Dining",                    icon:"⭐",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"dining",       strategy:"Earn 4x Membership Rewards at restaurants worldwide, including delivery and takeout. No enrollment needed!", tips:[{text:"No enrollment needed — automatic on all dining",votes:567},{text:"Worldwide dining qualifies, not just US restaurants",votes:412},{text:"Stack with dining credits for maximum value",votes:289}], socialProof:"94% of users maximize dining points with Gold", tripRelevant:false },
+    { id:"gold_grocery_4x",    name:"4x Points on US Supermarkets",           icon:"🛒",  value:0,   used:0,   type:"annual",      expiresInDays:298, status:"active", category:"shopping",     strategy:"Earn 4x Membership Rewards on US supermarket purchases, up to $25,000 per year in purchases.", tips:[{text:"No enrollment needed — automatic at supermarkets",votes:489},{text:"Up to $25K/year — most households max this out",votes:367},{text:"Whole Foods, Trader Joe's, and Kroger all qualify",votes:289}], socialProof:"87% of users maximize grocery points with Gold", tripRelevant:false },
+    { id:"gold_no_ftf",        name:"No Foreign Transaction Fees",            icon:"🌍",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"travel",       strategy:"Use Gold Card internationally without 3% foreign transaction fee — automatic, no setup needed.", tips:[{text:"Automatic benefit — no setup required",votes:423},{text:"Use at international restaurants for 4x points AND no FTF",votes:312},{text:"Works at international ATMs",votes:234}], socialProof:"Active benefit for every international trip", tripRelevant:true },
+    { id:"gold_trip_delay",    name:"Trip Delay Insurance",                   icon:"⏰",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $300 in reimbursement for reasonable expenses during a covered trip delay of 12+ hours.", tips:[{text:"Must charge travel with Gold card to activate",votes:312},{text:"Covers meals, lodging, and essentials",votes:245},{text:"12+ hour delay threshold for coverage",votes:189}], socialProof:"Automatic coverage on Gold-booked travel", tripRelevant:true },
+    { id:"gold_purchase_protect",name:"Purchase Protection",                  icon:"🛍️",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Coverage for eligible new purchases against accidental damage or theft for up to 90 days.", tips:[{text:"Must purchase with Gold card to activate",votes:234},{text:"Up to $1,000 per claim, $50,000 per year",votes:189},{text:"File claim within 30 days of loss or damage",votes:145}], socialProof:"Active on all eligible Gold card purchases", tripRelevant:false },
+    { id:"gold_ext_warranty",  name:"Extended Warranty",                      icon:"📋",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Extends manufacturer's warranty by up to 1 additional year on eligible warranties.", tips:[{text:"Automatic on eligible purchases",votes:234},{text:"Covers original manufacturer defects",votes:178},{text:"Keep purchase receipts for warranty claims",votes:134}], socialProof:"Automatic on all eligible Gold card purchases", tripRelevant:false },
+  ],
+  venturex: [
+    { id:"vx_travel_credit",   name:"$300 Capital One Travel Credit",         icon:"✈️",  value:300, used:0,   type:"annual",      expiresInDays:220, status:"active", category:"travel",       strategy:"Automatic $300 statement credit each anniversary year for bookings through Capital One Travel portal.", tips:[{text:"Easiest travel credit to use — any booking through Capital One Travel",votes:445},{text:"Hotel, flight, rental car — all qualify",votes:312},{text:"Credit resets on account anniversary, not calendar year",votes:234}], socialProof:"61% of users claim this benefit", tripRelevant:true },
+    { id:"vx_anniversary",     name:"10,000 Anniversary Bonus Miles",         icon:"🎁",  value:100, used:0,   type:"annual",      expiresInDays:220, status:"active", category:"rewards",      strategy:"Receive 10,000 bonus miles every account anniversary year — worth $100 in travel redemptions.", tips:[{text:"Miles worth $100 in travel — more than offsets the annual fee with the travel credit",votes:567},{text:"Miles post automatically on anniversary date",votes:423},{text:"Transfer to airline partners for potentially higher value",votes:312}], socialProof:"Automatic annual reward — easy to claim", tripRelevant:false },
+    { id:"vx_priority_pass",   name:"Priority Pass + 2 Guest Passes",         icon:"🛫",  value:469, used:0,   type:"annual",      expiresInDays:220, status:"active", category:"travel",       strategy:"Complimentary Priority Pass Select membership with unlimited visits. Activate through Capital One app.", tips:[{text:"Activate membership through Capital One app",votes:789},{text:"Includes unlimited Priority Pass lounge visits",votes:634},{text:"2 free guests included per visit",votes:489}], socialProof:"58% haven't activated lounge access", tripRelevant:true },
+    { id:"vx_c1_lounge",       name:"Capital One Lounge Access",              icon:"🛋️",  value:200, used:0,   type:"annual",      expiresInDays:220, status:"active", category:"travel",       strategy:"Free access to Capital One Lounges in Austin, Dallas, and Denver — premium food, drinks, and spa services.", tips:[{text:"2 free guests included — great for families",votes:421},{text:"Austin, Dallas (DFW), and Denver (DEN) locations",votes:312},{text:"Book in advance through the Capital One app",votes:234}], socialProof:"47% of users haven't visited a Capital One Lounge", tripRelevant:true },
+    { id:"vx_plaza_premium",   name:"Plaza Premium Lounge Access",            icon:"🌏",  value:120, used:0,   type:"annual",      expiresInDays:220, status:"active", category:"travel",       strategy:"Complimentary access to Plaza Premium Lounges worldwide when traveling with a same-day boarding pass.", tips:[{text:"1-2 guests may require a fee at some locations",votes:267},{text:"100+ lounges in Asia, Europe, and the Americas",votes:212},{text:"Check Plaza Premium app for lounge locations",votes:178}], socialProof:"72% of users have never used Plaza Premium access", tripRelevant:true },
+    { id:"vx_global_entry",    name:"Global Entry / TSA PreCheck Credit",     icon:"🛂",  value:120, used:0,   type:"one_time",    expiresInDays:220, status:"active", category:"travel",       strategy:"Up to $120 credit for Global Entry ($120) or TSA PreCheck ($78) application fee — automatic credit.", tips:[{text:"Global Entry ($120) includes TSA PreCheck — best value",votes:534},{text:"Apply 2-3 months before travel — slots fill up",votes:412},{text:"Use for renewal too, not just first application",votes:289}], socialProof:"51% of Venture X users haven't claimed this", tripRelevant:true },
+    { id:"vx_no_ftf",          name:"No Foreign Transaction Fees",            icon:"🌍",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"travel",       strategy:"Use Venture X internationally without any foreign transaction fees — automatic benefit.", tips:[{text:"No setup required — automatic benefit",votes:423},{text:"Earn 2x miles on every international purchase",votes:312},{text:"Works at international ATMs too",votes:234}], socialProof:"Active benefit for every international trip", tripRelevant:true },
+    { id:"vx_2x_miles",        name:"2x Miles on All Purchases",              icon:"⭐",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"rewards",      strategy:"Earn 2x miles on all purchases with no category restrictions — simplest earn structure of any premium card.", tips:[{text:"No category tracking needed — 2x on everything",votes:489},{text:"Miles worth 1 cent each toward travel",votes:367},{text:"Use for purchases where no other card gives 5x+",votes:267}], socialProof:"Automatic on every Venture X purchase", tripRelevant:false },
+    { id:"vx_10x_hotels",      name:"10x Miles on Hotels & Rental Cars",      icon:"🏨",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"travel",       strategy:"Earn 10x miles on hotels and rental cars booked through Capital One Travel portal.", tips:[{text:"Must book through Capital One Travel portal for 10x",votes:445},{text:"10x miles = 10% back in travel value",votes:356},{text:"Stack with $300 travel credit for double savings",votes:267}], socialProof:"Only available through Capital One Travel portal", tripRelevant:true },
+    { id:"vx_5x_flights",      name:"5x Miles on Flights via Portal",         icon:"🛩️",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"travel",       strategy:"Earn 5x miles on flights booked through Capital One Travel portal.", tips:[{text:"Must book through Capital One Travel for 5x rate",votes:389},{text:"5x miles = 5% back in travel value",votes:289},{text:"Often comparable prices to direct airline booking",votes:212}], socialProof:"Only available through Capital One Travel portal", tripRelevant:true },
+    { id:"vx_trip_cancel",     name:"Trip Cancellation Insurance",            icon:"🛡️",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Up to $2,000/person for prepaid non-refundable travel expenses if trip cancelled due to covered reasons.", tips:[{text:"Must pay for travel with Venture X card",votes:312},{text:"Covers illness, severe weather, and other situations",votes:245},{text:"File claim within 60 days of cancellation",votes:189}], socialProof:"Automatic coverage when you book with Venture X", tripRelevant:true },
+    { id:"vx_trip_delay",      name:"Trip Delay Reimbursement",               icon:"⏰",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Coverage for reasonable expenses if trip delayed 6+ hours or requires overnight stay — better than Chase's 12-hour threshold!", tips:[{text:"6-hour delay trigger vs Chase's 12-hour — better threshold",votes:423},{text:"Save all receipts for reimbursement",votes:312},{text:"Up to $500 per ticket covered",votes:245}], socialProof:"Automatic coverage on Venture X-booked travel", tripRelevant:true },
+    { id:"vx_rental_car",      name:"Rental Car Coverage",                    icon:"🚙",  value:0,   used:0,   type:"unlimited",   expiresInDays:365, status:"active", category:"insurance",    strategy:"Secondary coverage for damage or theft of rental vehicles when rental is charged to Venture X.", tips:[{text:"Secondary coverage — files after personal auto insurance",votes:267},{text:"Decline rental company's CDW to save $15-30/day",votes:212},{text:"Covers damage AND theft on rentals",votes:178}], socialProof:"Use every time you rent a car with Venture X", tripRelevant:true },
+    { id:"vx_cell_phone",      name:"Cell Phone Protection",                  icon:"📱",  value:800, used:0,   type:"annual",      expiresInDays:298, status:"active", category:"insurance",    strategy:"Up to $800/claim for stolen or damaged cell phones when monthly bill is paid with Venture X card.", tips:[{text:"Must pay monthly cell phone bill with Venture X",votes:389},{text:"Up to 2 claims per year allowed",votes:289},{text:"$50 deductible per claim",votes:212}], socialProof:"Only 24% of Venture X users know about cell phone protection", tripRelevant:false },
+  ],
+};
+
+const INITIAL_TRIPS = [
+  { id: "t1", destination: "Maui, Hawaii", departureDate: "2026-03-24", airport: "OGG", daysUntil: 33 },
+];
+
+// Destination-specific intel keyed by IATA airport code
+const DESTINATION_INTEL = {
+  OGG: {
+    city: "Maui, Hawaii",
+    lounge: {
+      count: 0,
+      label: "No Priority Pass lounges at OGG",
+      note: "OGG (Kahului) is a smaller regional airport with no dedicated Priority Pass lounges. If your itinerary connects through Honolulu (HNL), use the IASS Executive Lounge — it's Priority Pass eligible.",
+      hub: "HNL has 2 PP lounges if connecting",
+    },
+    hotels: [
+      { name: "Andaz Maui at Wailea Resort",  type: "The Edit", why: "Eligible for your $250 Edit credit — oceanfront infinity pools, premium dining." },
+      { name: "Fairmont Kea Lani",             type: "The Edit", why: "All-suite resort — use $250 Edit credit for private villa stays." },
+      { name: "Four Seasons Maui at Wailea",   type: "FHR",      why: "Fine Hotels + Resorts — complimentary breakfast for 2, $100 experience credit, 4PM checkout." },
+    ],
+    lyft: {
+      available: true,
+      note: "Lyft operates in Kahului, Kihei, Wailea, and Ka'anapali. Drivers are limited on Maui — book in advance. Earn 10x CSR points on every ride vs. 1x on a rental.",
+    },
+    events: {
+      venues: ["MACC Castle Theater", "Maui Brewing Co. Kihei", "Sugar Beach Events"],
+      note: "Check StubHub for events at Maui Arts & Cultural Center — concerts, hula festivals, and cultural shows year-round. Apply your $150 semi-annual StubHub credit.",
+    },
+    extras: [
+      { icon: "🚙", text: "Decline rental CDW at the counter — your CSR provides primary rental car coverage worldwide. Save $15–30/day." },
+      { icon: "🌍", text: "No foreign transaction fees — always use your CSR on Maui for every purchase." },
+      { icon: "🛂", text: "OGG moves quickly with only a few gates — still worth having TSA PreCheck for mainland connections." },
+      { icon: "🛡️", text: "Book flights and hotels on your CSR to activate trip cancellation and delay insurance automatically." },
+    ],
+  },
+  HNL: {
+    city: "Honolulu, Hawaii",
+    lounge: {
+      count: 2,
+      label: "2 Priority Pass lounges at HNL",
+      note: "IASS Executive Lounge (Terminal 2) and The Plumeria Lounge (International) are both PP-eligible. Check the Priority Pass app for current hours.",
+      hub: null,
+    },
+    hotels: [
+      { name: "Halekulani",              type: "FHR",      why: "Iconic Waikiki landmark — complimentary breakfast, $100 experience credit, 4PM checkout." },
+      { name: "The Modern Honolulu",     type: "The Edit", why: "Boutique adults-only Edit property — use your $250 credit on Oahu." },
+      { name: "Alohilani Resort Waikiki",type: "The Edit", why: "Oceanfront Waikiki — eligible for $250 Edit credit." },
+    ],
+    lyft: {
+      available: true,
+      note: "Lyft is available throughout Honolulu and Waikiki. Earn 10x points for airport transfers and around-island rides.",
+    },
+    events: {
+      venues: ["Blaisdell Concert Hall", "Waikiki Shell", "Hawaii Theatre"],
+      note: "Check StubHub for concerts at the Waikiki Shell (outdoor amphitheater) and Blaisdell Arena. Use your $150 semi-annual credit.",
+    },
+    extras: [
+      { icon: "🚙", text: "Primary rental car coverage — decline CDW and save. Oahu roads are easy to navigate with a rental." },
+      { icon: "🌍", text: "No foreign transaction fees on any Hawaii purchases with your CSR." },
+    ],
+  },
+  SFO: {
+    city: "San Francisco, CA",
+    lounge: {
+      count: 5,
+      label: "5 Priority Pass lounges at SFO",
+      note: "Options across terminals: Centurion Lounge (Int'l Terminal), Air France Lounge (Int'l), Star Alliance Lounge (Int'l), and United Clubs (T3). Check the PP app — terminal must match your departure.",
+      hub: null,
+    },
+    hotels: [
+      { name: "The Fairmont San Francisco", type: "FHR",      why: "Iconic Nob Hill landmark — complimentary breakfast, $100 experience credit." },
+      { name: "Hotel Zetta SoMa",           type: "The Edit", why: "Boutique SoMa hotel eligible for your $250 Edit credit." },
+    ],
+    lyft: {
+      available: true,
+      note: "Lyft is the go-to in SF — use for SFO airport pickup too. Earn 10x CSR points. Beats Uber for ride quality here.",
+    },
+    events: {
+      venues: ["Chase Center", "Oracle Park", "Bill Graham Civic Auditorium"],
+      note: "Check StubHub for Warriors games at Chase Center and Giants at Oracle Park. Use your $150 StubHub credit toward tickets.",
+    },
+    extras: [
+      { icon: "🚙", text: "Decline rental CDW — CSR provides primary coverage. Parking in SF is expensive; consider Lyft for city trips." },
+      { icon: "🛋️", text: "Chase Sapphire Lounge is NOT at SFO — use your Priority Pass options instead." },
+    ],
+  },
+  JFK: {
+    city: "New York City, NY",
+    lounge: {
+      count: 7,
+      label: "7 Priority Pass lounges at JFK",
+      note: "Best options: Centurion Lounge (T4, best for dining), Virgin Atlantic Clubhouse (T4, outstanding), and IASS lounges in other terminals. Download PP app — terminal matters here.",
+      hub: null,
+    },
+    hotels: [
+      { name: "1 Hotel Brooklyn Bridge",       type: "The Edit", why: "Stunning Manhattan views — use your $250 Edit credit for a NYC stay." },
+      { name: "The Beekman, a Thompson Hotel", type: "FHR",      why: "Tribeca landmark — complimentary breakfast, $100 experience credit, 4PM checkout." },
+      { name: "Arlo Williamsburg",             type: "The Edit", why: "Boutique Brooklyn Edit property — great for a NY weekend." },
+    ],
+    lyft: {
+      available: true,
+      note: "Lyft is everywhere in NYC. For JFK transfers, Lyft is $30–50 to Midtown. Consider LIRR + AirTrain ($13) during rush hour — faster and cheaper.",
+    },
+    events: {
+      venues: ["Madison Square Garden", "Barclays Center", "Radio City Music Hall", "Carnegie Hall"],
+      note: "NYC has world-class events 365 days a year. Use your $150 StubHub credit for MSG, Barclays, or Broadway — book early for weekends.",
+    },
+    extras: [
+      { icon: "🛋️", text: "Chase Sapphire Lounge is at JFK T4 — free access with your CSR, no PP needed." },
+      { icon: "🚙", text: "Car rental rarely needed in NYC — Lyft + subway is faster and earns 10x points." },
+    ],
+  },
+  LAX: {
+    city: "Los Angeles, CA",
+    lounge: {
+      count: 5,
+      label: "5 Priority Pass lounges at LAX",
+      note: "Options spread across terminals: Star Alliance Business Lounge (TBIT), Qantas First Lounge (TBIT), and others. Confirm your terminal before heading to a lounge.",
+      hub: null,
+    },
+    hotels: [
+      { name: "The West Hollywood EDITION",type: "FHR",      why: "Fine Hotels + Resorts — rooftop pool, $100 experience credit, Michelin-starred dining." },
+      { name: "Hotel June West LA",        type: "The Edit", why: "Eligible for your $250 Edit credit — garden courtyard, great Westside location." },
+    ],
+    lyft: {
+      available: true,
+      note: "Lyft is essential in LA — avoid parking whenever possible. Airport rideshare pickup is now from LAX-it lot (free shuttle from terminals). Earn 10x CSR points.",
+    },
+    events: {
+      venues: ["SoFi Stadium", "Crypto.com Arena", "The Forum", "Hollywood Bowl"],
+      note: "LA hosts world-class events year-round. Use your $150 StubHub credit for Lakers, Clippers, Rams, Dodgers, or Hollywood Bowl concerts.",
+    },
+    extras: [
+      { icon: "🚙", text: "Primary rental car coverage with your CSR — decline CDW at the counter. Save $15–30/day." },
+      { icon: "🛂", text: "CLEAR+ (if you have Amex Plat) dramatically speeds up LAX security." },
+    ],
+  },
+  ORD: {
+    city: "Chicago, IL",
+    lounge: {
+      count: 6,
+      label: "6 Priority Pass lounges at ORD",
+      note: "Multiple options across Terminals 1, 2, and 3: United Club, Escape Lounge, Wingtips Club. Download the PP app to find your terminal's best option.",
+      hub: null,
+    },
+    hotels: [
+      { name: "The Langham Chicago",      type: "FHR",      why: "River North — complimentary breakfast, $100 experience credit, exceptional spa." },
+      { name: "Pendry Chicago",           type: "The Edit", why: "Eligible for your $250 Edit credit and $250 Select Hotel Chains credit (Pendry is CSR partner)." },
+    ],
+    lyft: {
+      available: true,
+      note: "Lyft works well in Chicago. Airport pickup from ORD is easy — no LAX-style lot shuffle. Earn 10x CSR points for every trip.",
+    },
+    events: {
+      venues: ["United Center", "Wrigley Field", "Guaranteed Rate Field", "Soldier Field"],
+      note: "Chicago sports are year-round — Blackhawks, Bulls, Cubs, or White Sox. Use your $150 StubHub credit toward tickets.",
+    },
+    extras: [
+      { icon: "🚙", text: "Primary rental car coverage — decline CDW. Chicago's grid is easy to drive." },
+      { icon: "🛂", text: "ORD is a major hub with long security lines — TSA PreCheck is especially valuable here." },
+    ],
+  },
+  LHR: {
+    city: "London, UK",
+    lounge: {
+      count: 9,
+      label: "9 Priority Pass lounges at LHR",
+      note: "Excellent lounge coverage across T2, T3, T4, T5: No.1 Lounges, Aspire Lounge, Clubrooms, and more. Heathrow has some of the best PP lounges in the world.",
+      hub: null,
+    },
+    hotels: [
+      { name: "The Savoy, Autograph Collection", type: "FHR",      why: "Iconic London — complimentary breakfast, $100 experience credit, Thames views." },
+      { name: "The Ned London",                  type: "The Edit", why: "Unique Edit property — use $250 Edit credit, stunning members club atmosphere." },
+    ],
+    lyft: {
+      available: false,
+      note: "Lyft isn't in the UK — use Uber or the Heathrow Express train (£25 to Paddington, ~15 min). The Underground (Piccadilly line) is cheapest at ~£6.",
+    },
+    events: {
+      venues: ["O2 Arena", "Wembley Stadium", "Royal Albert Hall", "Roundhouse"],
+      note: "Check StubHub (or its UK partner viagogo) for West End shows, Premier League matches, or concerts. Use your $150 credit toward tickets.",
+    },
+    extras: [
+      { icon: "🌍", text: "No foreign transaction fees — always use your CSR in the UK for the best exchange rate." },
+      { icon: "🚙", text: "Primary rental car coverage applies to UK rentals — decline CDW. Drive on the left!" },
+      { icon: "🛡️", text: "Your CSR trip cancellation and delay insurance is active for international travel booked on the card." },
+    ],
+  },
+};
+
+const INITIAL_GIFT_CARDS = [
+  { id: "gc1", store: "Amazon",    balance: 45.00, expiration: null,         type: "Digital",  icon: "📦" },
+  { id: "gc2", store: "Starbucks", balance: 12.50, expiration: "2026-04-30", type: "Physical", icon: "☕" },
+  { id: "gc3", store: "Target",    balance: 28.00, expiration: "2026-08-01", type: "Physical", icon: "🎯" },
+];
+
+// ─── MOCK BANK IMPORT DATA ────────────────────────────────────────────────────
+// Simulates what Plaid would return when a bank account is connected.
+// Each entry: { id: benefitId, amount: $used, txLabel: human-readable summary }
+const MOCK_IMPORTED_USAGE = {
+  chase: {
+    csr: [
+      { id:"csr_travel",          amount:147, txLabel:"3 travel purchases · $56, $48, $43"        },
+      { id:"csr_doordash_dashpass", amount:120, txLabel:"DashPass activated"                          },
+      { id:"csr_doordash_credits",  amount:20,  txLabel:"2 DoorDash credit orders this month"         },
+      { id:"csr_instacart",       amount:15,  txLabel:"1 Instacart grocery order"                  },
+      { id:"csr_lyft_pink",       amount:0,   txLabel:"Lyft Pink: activated, no rides yet"         },
+    ],
+    csp: [
+      { id:"csp_doordash_credits", amount:7,  txLabel:"1 DoorDash non-restaurant order"            },
+    ],
+  },
+  amex: {
+    amex: [
+      { id:"amex_uber_cash",      amount:15,  txLabel:"4 Uber rides · $4.20–$6.80 each"           },
+      { id:"amex_digital",        amount:25,  txLabel:"Disney+ Bundle subscription"                },
+      { id:"amex_centurion",      amount:299, txLabel:"2 Centurion Lounge visits"                  },
+      { id:"amex_walmart",        amount:13,  txLabel:"Walmart+ monthly subscription"              },
+      { id:"amex_uber_one",       amount:0,   txLabel:"Uber One: not yet enrolled"                 },
+    ],
+    amexgold: [
+      { id:"gold_dining_credit",  amount:10,  txLabel:"Grubhub order · $12.49"                    },
+      { id:"gold_uber_cash",      amount:10,  txLabel:"3 Uber Eats orders this month"              },
+    ],
+  },
+  capitalone: {
+    venturex: [
+      { id:"vx_travel_credit",   amount:89,  txLabel:"Hotel booking via Capital One Travel"       },
+      { id:"vx_cell_phone",      amount:0,   txLabel:"Cell phone bill detected · coverage active" },
+    ],
+  },
+};
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+function calcHealthScore(benefits, annualFee) {
+  const totalValue = benefits.reduce((s, b) => s + b.value, 0);
+  const totalUsed  = benefits.reduce((s, b) => s + b.used,  0);
+  const highValue     = benefits.filter((b) => b.value >= 50);
+  const highValueUsed = highValue.filter((b) => b.used > 0);
+  const expiringUnused = benefits.filter((b) => b.expiresInDays <= 30).reduce((s, b) => s + (b.value - b.used), 0);
+  const utilRate = totalValue > 0 ? totalUsed / totalValue : 0;
+  const feeEff   = annualFee  > 0 ? Math.min(1, totalUsed / annualFee) : 0;
+  const hvRate   = highValue.length > 0 ? highValueUsed.length / highValue.length : 0;
+  const expRisk  = totalValue > 0 ? 1 - Math.min(1, expiringUnused / totalValue) : 1;
+  return Math.min(10, Math.max(0, (utilRate * 0.4 + feeEff * 0.3 + hvRate * 0.2 + expRisk * 0.1) * 10));
+}
+
+function scoreColor(s) {
+  if (s < 4) return { bg: "bg-red-500",     text: "text-red-600",     label: "Poor",      light: "bg-red-50",     border: "border-red-200"     };
+  if (s < 6) return { bg: "bg-amber-500",   text: "text-amber-600",   label: "Fair",      light: "bg-amber-50",   border: "border-amber-200"   };
+  if (s < 8) return { bg: "bg-blue-500",    text: "text-blue-600",    label: "Good",      light: "bg-blue-50",    border: "border-blue-200"    };
+  return             { bg: "bg-emerald-500", text: "text-emerald-600", label: "Excellent", light: "bg-emerald-50", border: "border-emerald-200" };
+}
+
+function urgencyStyle(days, used, value, type) {
+  // Complete
+  if (value > 0 && used >= value)
+    return { border:"border-l-emerald-500", badge:"bg-emerald-100 text-emerald-700", badgeText:"✓ Complete" };
+
+  // Monthly credits — always show days-until-reset, never "expiring"
+  if (type === "monthly") {
+    const rem = value - used;
+    if (days <= 3)  return { border:"border-l-red-400",  badge:"bg-red-100 text-red-700",   badgeText:`🔄 Last ${days}d · $${rem} left` };
+    return               { border:"border-l-blue-400",  badge:"bg-blue-100 text-blue-700",  badgeText:`🔄 Resets in ${days}d${rem < value ? ` · $${rem} left` : ""}` };
+  }
+
+  // Semi-annual credits — teal, period-based language
+  if (type === "semi_annual") {
+    if (days <= 14) return { border:"border-l-orange-500", badge:"bg-orange-100 text-orange-700", badgeText:`⚡ ${days}d to claim` };
+    return               { border:"border-l-teal-400",    badge:"bg-teal-100 text-teal-700",     badgeText:`⚡ ${days}d this period` };
+  }
+
+  // Annual / one-time / unlimited — hard expiry language
+  if (days <= 7)          return { border:"border-l-red-600",    badge:"bg-red-100 text-red-800",     badgeText:`🔴 Expires in ${days}d` };
+  if (days <= 30 && used < value)
+                          return { border:"border-l-red-400",    badge:"bg-red-100 text-red-700",     badgeText:`⚠️ ${days}d left` };
+  if (used > 0 && used < value)
+                          return { border:"border-l-amber-400",  badge:"bg-amber-100 text-amber-700", badgeText:"🟡 In Progress" };
+  return                         { border:"border-l-blue-300",   badge:"bg-slate-100 text-slate-500", badgeText:`${days}d` };
+}
+
+// ─── ONBOARDING ───────────────────────────────────────────────────────────────
+
+function OnboardingFlow({ onComplete }) {
+  const [step, setStep]       = useState(0);
+  const [name, setName]       = useState("");
+  const [email, setEmail]     = useState("");
+  const [phone, setPhone]     = useState("");
+  const [selectedCards, setSelectedCards] = useState([]);
+  const [habits, setHabits]   = useState({ rideshare: "", delivery: "", airTravel: "" });
+  const [trip, setTrip]       = useState({ destination: "", date: "", airport: "" });
+  const [addTrip, setAddTrip] = useState(false);
+  const [connectedBanks,  setConnectedBanks]  = useState(new Set());
+  const [connectingBank,  setConnectingBank]  = useState(null);
+
+  const toggleCard = (id) =>
+    setSelectedCards((prev) => prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]);
+
+  const finish = () => {
+    const cards  = selectedCards.length > 0 ? selectedCards : ["csr"];
+    const trips  = addTrip && trip.destination && trip.date
+      ? [{ id: "t1", destination: trip.destination, departureDate: trip.date, airport: trip.airport.toUpperCase(), daysUntil: Math.round((new Date(trip.date) - new Date()) / 86400000) }]
+      : INITIAL_TRIPS;
+    // Compile imported usage from every connected bank
+    const importedUsage = {};
+    connectedBanks.forEach(bankId => {
+      const bankData = MOCK_IMPORTED_USAGE[bankId] || {};
+      Object.entries(bankData).forEach(([cardId, items]) => {
+        if (cards.includes(cardId)) {
+          if (!importedUsage[cardId]) importedUsage[cardId] = [];
+          importedUsage[cardId].push(...items.filter(i => i.amount > 0));
+        }
+      });
+    });
+    onComplete({ cards, trips, name, email, importedUsage });
+  };
+
+  // ── Step 0: Welcome ──────────────────────────────────────────────────────
+  if (step === 0) return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex flex-col items-center justify-center px-6 text-center">
+      <div className="flex justify-center mb-5 text-white/60"><Ico size={56}><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></Ico></div>
+      <h1 className="text-3xl font-black text-white leading-tight mb-3">Stop leaving money<br/>on the table.</h1>
+      <p className="text-blue-200 text-base leading-relaxed mb-2">The average premium cardholder wastes <span className="text-white font-bold">$335/year</span> in forgotten benefits.</p>
+      <p className="text-slate-400 text-sm mb-10">BenefitTracker reminds you before credits expire so you capture every dollar.</p>
+
+      <div className="w-full max-w-xs space-y-3 mb-10">
+        {[
+          [<Ico size={18}><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></Ico>, "$335 avg recovered per user"],
+          [<Ico size={18}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></Ico>, "Reminders before credits expire"],
+          [<Ico size={18}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></Ico>, "Card health score & insights"],
+        ].map(([icon, text]) => (
+          <div key={text} className="flex items-center gap-3 bg-white/10 rounded-xl px-4 py-3">
+            <span className="text-white/70">{icon}</span>
+            <span className="text-white text-sm font-medium">{text}</span>
+          </div>
+        ))}
+      </div>
+
+      <button onClick={() => setStep(1)} className="w-full max-w-xs bg-white text-slate-900 font-bold text-base py-4 rounded-2xl shadow-xl hover:bg-blue-50 transition-colors">
+        Get Started — It's Free
+      </button>
+      <p className="text-slate-500 text-xs mt-4">No credit card connection required</p>
+    </div>
+  );
+
+  // ── Step 1: Account details ───────────────────────────────────────────────
+  if (step === 1) return (
+    <div className="min-h-screen bg-slate-50 flex flex-col px-6 pt-10 pb-10 max-w-md mx-auto w-full">
+      {/* Progress */}
+      <StepIndicator current={1} total={4} />
+
+      {/* Icon hero */}
+      <div className="flex justify-center mt-8 mb-6">
+        <div className="w-16 h-16 rounded-2xl bg-slate-900 flex items-center justify-center shadow-lg">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2l2.09 6.26L20 10l-5.91 1.74L12 18l-2.09-6.26L4 10l5.91-1.74L12 2z" fill="white" opacity="0.9"/>
+            <path d="M19 15l.94 2.06L22 18l-2.06.94L19 21l-.94-2.06L16 18l2.06-.94L19 15z" fill="white" opacity="0.6"/>
+            <path d="M5 3l.63 1.37L7 5l-1.37.63L5 7l-.63-1.37L3 5l1.37-.63L5 3z" fill="white" opacity="0.5"/>
+          </svg>
+        </div>
+      </div>
+
+      {/* Heading */}
+      <div className="text-center mb-8">
+        <h2 className="text-2xl font-black text-slate-800 leading-tight">Create Your Profile</h2>
+        <p className="text-slate-500 text-sm mt-1.5">Let's get to know you</p>
+      </div>
+
+      {/* Form fields */}
+      <div className="space-y-4 flex-1">
+
+        {/* Full Name */}
+        <div>
+          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide block mb-1.5">Full Name</label>
+          <div className="relative">
+            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <Ico size={16}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></Ico>
+            </span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Meg Desai"
+              className="w-full bg-slate-100 border border-slate-200 rounded-xl pl-10 pr-4 py-3.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Email */}
+        <div>
+          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide block mb-1.5">Email Address</label>
+          <div className="relative">
+            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <Ico size={16}><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></Ico>
+            </span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full bg-slate-100 border border-slate-200 rounded-xl pl-10 pr-4 py-3.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Phone — optional */}
+        <div>
+          <div className="flex items-center gap-2 mb-1.5">
+            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Phone Number</label>
+            <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full font-medium">optional</span>
+          </div>
+          <div className="relative">
+            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <Ico size={16}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.4 2 2 0 0 1 3.6 1.22h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.91 9a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></Ico>
+            </span>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+1 (555) 000-0000"
+              className="w-full bg-slate-100 border border-slate-200 rounded-xl pl-10 pr-4 py-3.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Privacy note */}
+        <div className="flex items-start gap-2.5 px-3 py-2.5 bg-blue-50 rounded-xl border border-blue-100 mt-2">
+          <span className="text-blue-400 mt-0.5 shrink-0"><Ico size={13}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></Ico></span>
+          <p className="text-xs text-blue-600 leading-relaxed">Your data is encrypted and never sold. We only use it to send you benefit reminders.</p>
+        </div>
+      </div>
+
+      {/* Nav */}
+      <div className="pt-8 flex gap-3 items-center">
+        <button onClick={() => setStep(0)}
+          className="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors shrink-0">
+          <Ico size={18}><polyline points="15 18 9 12 15 6"/></Ico>
+        </button>
+        <button onClick={() => setStep(2)} disabled={!name || !email}
+          className="flex-1 bg-slate-900 disabled:bg-slate-300 disabled:text-slate-400 text-white font-bold py-3.5 rounded-2xl transition-colors hover:bg-slate-700 text-sm">
+          Continue →
+        </button>
+      </div>
+      <p className="text-center text-xs text-slate-400 mt-3">Already have an account? <span className="text-blue-600 font-medium cursor-pointer">Sign in</span></p>
+    </div>
+  );
+
+  // ── Step 2: Card selection ────────────────────────────────────────────────
+  if (step === 2) return (
+    <div className="min-h-screen bg-slate-50 flex flex-col px-6 pt-12">
+      <StepIndicator current={2} total={4} />
+      <h2 className="text-2xl font-black text-slate-800 mt-6 mb-1">Connect your cards</h2>
+      <p className="text-slate-500 text-sm mb-6">Select all the premium cards you hold. We'll load their benefits automatically.</p>
+
+      <div className="space-y-3 flex-1 overflow-y-auto pb-2">
+        {Object.values(ALL_CARDS).map((c) => {
+          const selected = selectedCards.includes(c.id);
+          return (
+            <button key={c.id} onClick={() => toggleCard(c.id)}
+              className={`w-full flex items-center gap-4 p-4 rounded-2xl border-2 transition-all text-left ${selected ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+              <div className={`w-12 h-8 rounded-lg bg-gradient-to-br ${c.color} flex items-center justify-center shrink-0`}>
+                <span className="text-white text-xs font-black">{c.short.split(" ")[0]}</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-sm text-slate-800">{c.name}</div>
+                <div className="text-xs text-slate-400">{c.issuer} · ${c.annualFee}/year</div>
+              </div>
+              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? "border-blue-500 bg-blue-500" : "border-slate-300"}`}>
+                {selected && <span className="text-white text-xs font-bold">✓</span>}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="pb-10 pt-5 space-y-3">
+        {selectedCards.length === 0 && <p className="text-center text-xs text-amber-600 font-medium">Select at least one card to continue</p>}
+        <button onClick={() => setStep(3)} disabled={selectedCards.length === 0}
+          className="w-full bg-blue-600 disabled:bg-slate-300 text-white font-bold py-4 rounded-2xl transition-colors hover:bg-blue-700">
+          {selectedCards.length > 0 ? `Continue with ${selectedCards.length} card${selectedCards.length > 1 ? "s" : ""} →` : "Select a card to continue"}
+        </button>
+        <button onClick={() => { setSelectedCards(["csr"]); setStep(3); }} className="w-full text-slate-400 text-sm py-2">
+          Skip — I'll add cards later
+        </button>
+      </div>
+    </div>
+  );
+
+  // ── Step 3: Connect accounts ──────────────────────────────────────────────
+  if (step === 3) {
+    const bankMap = {
+      chase:      { name:"Chase",            icon:"🏦", color:"from-blue-700 to-blue-900",  cards:["csr","csp"]       },
+      amex:       { name:"American Express", icon:"💳", color:"from-gray-600 to-gray-900",   cards:["amex","amexgold"] },
+      capitalone: { name:"Capital One",      icon:"🔶", color:"from-red-600 to-red-800",     cards:["venturex"]        },
+    };
+    const issuers = Object.entries(bankMap)
+      .filter(([, b]) => b.cards.some(c => selectedCards.includes(c)))
+      .map(([id, b]) => ({ id, ...b }));
+
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col px-6 pt-12">
+        <StepIndicator current={3} total={4} />
+        <div className="mt-6 mb-2">
+          <div className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-100 rounded-full px-3 py-1 mb-3">
+            <span className="text-xs font-bold text-blue-600 uppercase tracking-wide">✦ Auto-Sync</span>
+          </div>
+          <h2 className="text-2xl font-black text-slate-800 leading-tight">Connect your accounts</h2>
+          <p className="text-slate-500 text-sm mt-2 leading-relaxed">Link your bank so BenefitTracker auto-detects benefit usage. No manual tracking required.</p>
+        </div>
+
+        <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 mb-6">
+          <span className="text-emerald-600"><Ico size={18}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></Ico></span>
+          <div>
+            <p className="text-xs font-semibold text-emerald-800">Bank-grade encryption · Read-only access</p>
+            <p className="text-xs text-emerald-600 mt-0.5">Powered by Plaid · We never store your credentials</p>
+          </div>
+        </div>
+
+        <div className="space-y-3 flex-1">
+          {issuers.map(bank => {
+            const connected  = connectedBanks.has(bank.id);
+            const connecting = connectingBank === bank.id;
+            return (
+              <div key={bank.id}
+                className={`bg-white rounded-2xl border-2 transition-all p-4 ${connected ? "border-emerald-400 bg-emerald-50" : "border-slate-200"}`}>
+                <div className="flex items-center gap-3">
+                  <div className={`w-12 h-10 rounded-xl bg-gradient-to-br ${bank.color} flex items-center justify-center shrink-0 shadow-sm`}>
+                    <span className="text-white text-xl">{bank.icon}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-sm text-slate-800">{bank.name}</div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      {connected ? "✓ Syncing transactions automatically" : "Tap Connect to link your account"}
+                    </div>
+                  </div>
+                  {connected ? (
+                    <span className="text-xs font-bold text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full shrink-0">Connected</span>
+                  ) : (
+                    <button
+                      disabled={connecting}
+                      onClick={() => {
+                        setConnectingBank(bank.id);
+                        setTimeout(() => {
+                          setConnectedBanks(prev => new Set([...prev, bank.id]));
+                          setConnectingBank(null);
+                        }, 1600);
+                      }}
+                      className={`text-xs font-bold px-4 py-2 rounded-full shrink-0 transition-all ${
+                        connecting ? "bg-slate-100 text-slate-400" : "bg-blue-600 text-white hover:bg-blue-700"
+                      }`}>
+                      {connecting ? "Linking…" : "Connect"}
+                    </button>
+                  )}
+                </div>
+                {connected && (() => {
+                  const bankData  = MOCK_IMPORTED_USAGE[bank.id] || {};
+                  const allItems  = Object.entries(bankData)
+                    .filter(([cId]) => selectedCards.includes(cId))
+                    .flatMap(([, items]) => items);
+                  const filled = allItems.filter(i => i.amount > 0);
+                  return (
+                    <div className="mt-3 bg-white rounded-xl border border-emerald-100 p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-slate-600">Benefits auto-filled</span>
+                        <span className="text-[11px] font-bold text-emerald-600">
+                          {filled.length} of {allItems.length} detected
+                        </span>
+                      </div>
+                      {allItems.slice(0, 4).map(item => (
+                        <div key={item.id} className="flex items-center gap-2">
+                          <span className={`text-[10px] font-bold shrink-0 ${item.amount > 0 ? "text-emerald-500" : "text-slate-300"}`}>
+                            {item.amount > 0 ? "✓" : "○"}
+                          </span>
+                          <span className="text-[11px] text-slate-500 flex-1 truncate">{item.txLabel}</span>
+                          {item.amount > 0
+                            ? <span className="text-[11px] font-bold text-slate-700 shrink-0">${item.amount}</span>
+                            : <span className="text-[10px] text-slate-300 shrink-0">—</span>}
+                        </div>
+                      ))}
+                      {allItems.length > 4 && (
+                        <p className="text-[10px] text-slate-400">+{allItems.length - 4} more items scanned</p>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="pb-10 pt-5 space-y-3">
+          {(() => {
+            const totalFilled = [...connectedBanks].reduce((n, bankId) => {
+              const bankData = MOCK_IMPORTED_USAGE[bankId] || {};
+              return n + Object.entries(bankData)
+                .filter(([cId]) => selectedCards.includes(cId))
+                .flatMap(([, items]) => items)
+                .filter(i => i.amount > 0).length;
+            }, 0);
+            return (
+              <button onClick={() => setStep(4)}
+                className="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition-colors">
+                {totalFilled > 0
+                  ? `Continue · ${totalFilled} benefit${totalFilled !== 1 ? "s" : ""} auto-filled →`
+                  : connectedBanks.size > 0
+                    ? `Continue with ${connectedBanks.size} account${connectedBanks.size > 1 ? "s" : ""} linked →`
+                    : "Continue →"}
+              </button>
+            );
+          })()}
+          <button onClick={() => setStep(4)} className="w-full text-slate-400 text-sm py-2">
+            Skip — I'll track manually
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Step 4: Habits + Trip ────────────────────────────────────────────────
+  if (step === 4) return (
+    <div className="min-h-screen bg-slate-50 flex flex-col px-6 pt-12">
+      <StepIndicator current={4} total={4} />
+      <h2 className="text-2xl font-black text-slate-800 mt-6 mb-1">Your spending habits</h2>
+      <p className="text-slate-500 text-sm mb-8">We'll personalize your benefit checklist so you only see what's relevant to you.</p>
+
+      <div className="space-y-5 flex-1">
+        {[
+          { key: "rideshare",  label: "Rideshare (Uber / Lyft)",  opts: ["Weekly", "Monthly", "Rarely", "Never"] },
+          { key: "delivery",   label: "Food delivery",            opts: ["Weekly", "Monthly", "Rarely", "Never"] },
+          { key: "airTravel",  label: "Air travel per year",      opts: ["6+ trips", "3–5 trips", "1–2 trips",  "Never"] },
+        ].map(({ key, label, opts }) => (
+          <div key={key}>
+            <div className="text-sm font-semibold text-slate-700 mb-2">{label}</div>
+            <div className="grid grid-cols-2 gap-2">
+              {opts.map((o) => (
+                <button key={o} onClick={() => setHabits({ ...habits, [key]: o })}
+                  className={`py-2.5 px-3 rounded-xl border text-sm font-medium transition-all ${habits[key] === o ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}>
+                  {o}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        <div className="border-t border-slate-200 pt-5">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-sm font-semibold text-slate-700">Any upcoming trips?</div>
+              <div className="text-xs text-slate-400 mt-0.5">We'll remind you to activate travel benefits</div>
+            </div>
+            <button onClick={() => setAddTrip(!addTrip)}
+              className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${addTrip ? "bg-blue-500" : "bg-slate-300"}`}>
+              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${addTrip ? "left-[22px]" : "left-0.5"}`} />
+            </button>
+          </div>
+          {addTrip && (
+            <div className="space-y-2 bg-blue-50 rounded-xl p-3 border border-blue-100">
+              <input value={trip.destination} onChange={(e) => setTrip({ ...trip, destination: e.target.value })} placeholder="Destination (e.g. Paris, France)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white" />
+              <input type="date" value={trip.date} onChange={(e) => setTrip({ ...trip, date: e.target.value })} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white" />
+              <input value={trip.airport} onChange={(e) => setTrip({ ...trip, airport: e.target.value })} placeholder="Departure airport code (e.g. JFK)" maxLength={3} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white" />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="pb-10 pt-5">
+        <button onClick={finish}
+          className="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition-colors">
+          See My Benefits →
+        </button>
+      </div>
+    </div>
+  );
+
+  return null;
+}
+
+function StepIndicator({ current, total }) {
+  return (
+    <div className="flex items-center gap-2">
+      {Array.from({ length: total }).map((_, i) => (
+        <div key={i} className={`h-1.5 rounded-full flex-1 transition-all ${i + 1 <= current ? "bg-blue-600" : "bg-slate-200"}`} />
+      ))}
+      <span className="text-xs text-slate-400 ml-1 shrink-0">{current}/{total}</span>
+    </div>
+  );
+}
+
+// ─── MAIN COMPONENTS ──────────────────────────────────────────────────────────
+
+function Toast({ message, type, onClose }) {
+  const colors = type === "success" ? "bg-emerald-600" : type === "error" ? "bg-red-600" : "bg-blue-600";
+  return (
+    <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 ${colors} text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium max-w-xs`}>
+      {type === "success" ? "✓" : "ℹ"} {message}
+      <button onClick={onClose} className="ml-2 opacity-70 hover:opacity-100">✕</button>
+    </div>
+  );
+}
+
+const TYPE_BADGE = {
+  monthly:     { label: "Monthly",      cls: "bg-blue-50 text-blue-600 border-blue-100"     },
+  semi_annual: { label: "Semi-annual",  cls: "bg-teal-50 text-teal-600 border-teal-100"     },
+  annual:      { label: "Annual",       cls: "bg-violet-50 text-violet-600 border-violet-100" },
+  one_time:    { label: "One-time",     cls: "bg-slate-50 text-slate-500 border-slate-200"  },
+  unlimited:   { label: null,           cls: ""                                              },
+  per_trip:    { label: "Per trip",     cls: "bg-sky-50 text-sky-600 border-sky-100"        },
+};
+
+function BenefitCard({ benefit, onMarkUsed, onMarkPartial, expanded, onToggleTips, cardName }) {
+  const pct = benefit.value > 0 ? Math.round((benefit.used / benefit.value) * 100) : 0;
+  const isComplete   = benefit.value > 0 && benefit.used >= benefit.value;
+  const isUnlimited  = benefit.type === "unlimited" || benefit.value === 0;
+  const isMonthly    = benefit.type === "monthly" || benefit.type === "semi_annual";
+  const isUrgent     = !isComplete && !isUnlimited && benefit.expiresInDays <= 7;
+  const isExpiring   = !isComplete && !isUnlimited && !isUrgent && benefit.expiresInDays <= 30;
+  const [showPartial, setShowPartial] = useState(false);
+  const [partialVal,  setPartialVal]  = useState("");
+
+  // Category icon colors
+  const catColors = {
+    travel:        { bg: "bg-blue-50",    text: "text-blue-500"   },
+    dining:        { bg: "bg-orange-50",  text: "text-orange-500" },
+    entertainment: { bg: "bg-purple-50",  text: "text-purple-500" },
+    fitness:       { bg: "bg-green-50",   text: "text-green-600"  },
+    shopping:      { bg: "bg-pink-50",    text: "text-pink-500"   },
+    rideshare:     { bg: "bg-indigo-50",  text: "text-indigo-500" },
+    rewards:       { bg: "bg-yellow-50",  text: "text-yellow-600" },
+    insurance:     { bg: "bg-slate-100",  text: "text-slate-400"  },
+  };
+  const cat = catColors[benefit.category] || catColors.insurance;
+
+  // Left accent border
+  const leftAccent = isUrgent    ? "border-l-[4px] border-l-red-400"
+    : isExpiring   ? "border-l-[4px] border-l-amber-400"
+    : isComplete   ? "border-l-[4px] border-l-emerald-400"
+    : isMonthly    ? "border-l-[4px] border-l-blue-400"
+    : "border-l-[4px] border-l-transparent";
+
+  const expiryText = isUnlimited ? null
+    : isMonthly   ? `${benefit.expiresInDays}d left this period`
+    : `Expires in ${benefit.expiresInDays} days`;
+  const expiryColor = isUrgent ? "text-red-500" : isExpiring ? "text-amber-500" : "text-slate-400";
+
+  return (
+    <div className={`bg-white rounded-2xl ${leftAccent} shadow-sm mb-2.5 overflow-hidden ${isComplete ? "opacity-60" : ""}`}>
+
+      {/* ── Main row ── */}
+      <div className="px-4 py-3.5 flex items-center gap-3">
+
+        {/* Icon box */}
+        <div className={`w-11 h-11 rounded-xl ${cat.bg} ${cat.text} flex items-center justify-center shrink-0`}>
+          {CAT_ICONS[benefit.category] || CAT_ICONS.insurance}
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <span className="font-semibold text-slate-800 text-sm leading-tight block truncate">{benefit.name}</span>
+          {cardName && <div className="text-[11px] text-slate-400 mt-0.5">{cardName}</div>}
+          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+            {(() => { const t = TYPE_BADGE[benefit.type]; return t?.label ? <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${t.cls}`}>{t.label}</span> : null; })()}
+            {expiryText && (
+              <span className={`flex items-center gap-0.5 text-[11px] font-medium ${expiryColor}`}>
+                {(isUrgent || isExpiring) && <Ico size={10}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Ico>}
+                {expiryText}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Value + status badge */}
+        <div className="text-right shrink-0 flex flex-col items-end gap-1">
+          {benefit.used > 0 && !isComplete ? (
+            /* Partially used — lead with the used amount */
+            <div className="flex flex-col items-end">
+              <div className="text-[18px] font-black leading-none text-slate-800">${benefit.used}</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">of ${benefit.value}</div>
+            </div>
+          ) : (
+            /* Unused or complete — show total */
+            <div className={`font-black leading-none ${isComplete ? "text-emerald-500 text-base" : "text-slate-800 text-[18px]"}`}>
+              {isUnlimited ? "∞" : `$${benefit.value}`}
+            </div>
+          )}
+          {isUrgent   && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-50 text-red-500 border border-red-100 uppercase tracking-wide">Urgent</span>}
+          {isExpiring && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-500 border border-amber-100 uppercase tracking-wide">Expiring</span>}
+          {isComplete && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-500 border border-emerald-100">✓ Done</span>}
+          {isMonthly && !isUrgent && !isExpiring && !isComplete && <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-500 border border-blue-100 uppercase tracking-wide">Monthly</span>}
+        </div>
+      </div>
+
+      {/* ── Progress bar (only when partially used) ── */}
+      {!isUnlimited && pct > 0 && pct < 100 && (
+        <div className="px-4 pb-1.5">
+          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="h-full rounded-full transition-all bg-amber-400" style={{ width: `${Math.min(100, pct)}%` }} />
+          </div>
+        </div>
+      )}
+
+      {/* ── Actions row ── */}
+      {!isComplete && (
+        <div className="px-4 pb-3 flex gap-2 items-center">
+          <button onClick={() => onMarkUsed(benefit.id)}
+            className="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors">✓ Mark Used</button>
+          {benefit.value > 5 && (
+            <button onClick={() => setShowPartial(!showPartial)}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium px-3 py-1.5 rounded-lg transition-colors">Partial</button>
+          )}
+          <button onClick={() => onToggleTips(benefit.id)}
+            className="ml-auto text-xs text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1">
+            <Ico size={12}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></Ico> Tips {expanded ? "▲" : "▼"}
+          </button>
+        </div>
+      )}
+      {isComplete && (
+        <div className="px-4 pb-3">
+          <button onClick={() => onToggleTips(benefit.id)}
+            className="text-xs text-blue-500 font-medium flex items-center gap-1">
+            <Ico size={12}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></Ico> Tips {expanded ? "▲" : "▼"}
+          </button>
+        </div>
+      )}
+
+      {/* ── Partial-used input ── */}
+      {showPartial && (
+        <div className="px-4 pb-3 flex gap-2 items-center">
+          <input type="number" placeholder="Amount used ($)" value={partialVal} onChange={(e) => setPartialVal(e.target.value)}
+            className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm flex-1 focus:outline-none focus:ring-2 focus:ring-blue-300" />
+          <button onClick={() => { if (partialVal) { onMarkPartial(benefit.id, parseFloat(partialVal)); setShowPartial(false); setPartialVal(""); } }}
+            className="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-amber-600">Save</button>
+          <button onClick={() => setShowPartial(false)} className="text-slate-400 hover:text-slate-600 text-sm">✕</button>
+        </div>
+      )}
+
+      {/* ── Tips expansion ── */}
+      {expanded && (
+        <div className="px-4 pb-4 border-t border-slate-50 pt-3 space-y-2">
+          <p className="text-[11px] text-slate-500 italic mb-2">{benefit.socialProof}</p>
+          <p className="text-xs text-slate-600 leading-relaxed mb-3">{benefit.strategy}</p>
+          {benefit.tips.map((tip, i) => (
+            <div key={i} className="flex gap-2 items-start bg-slate-50 rounded-xl p-2.5">
+              <span className="text-xs font-bold text-blue-500 bg-blue-50 rounded-lg px-1.5 py-0.5 shrink-0">▲ {tip.votes}</span>
+              <p className="text-xs text-slate-600 leading-relaxed">{tip.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SectionHeader({ title, count, color }) {
+  const countColors = { red: "text-red-400", amber: "text-amber-400", blue: "text-blue-400", green: "text-emerald-400", purple: "text-purple-400", teal: "text-teal-400", orange: "text-orange-400", indigo: "text-indigo-400" };
+  return (
+    <div className="flex items-center justify-between mb-3">
+      <h2 className="font-bold text-slate-800 text-[15px]">{title}</h2>
+      <span className={`text-xs font-semibold ${countColors[color] || "text-slate-400"}`}>{count}</span>
+    </div>
+  );
+}
+
+function GiftCardsInline({ giftCards, onRemove, onAddNew }) {
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [form, setForm] = useState({ store: "", balance: "", expiration: "", type: "Digital" });
+
+  const handleAdd = () => {
+    if (!form.store || !form.balance) return;
+    const icons = { Amazon: "📦", Starbucks: "☕", Target: "🎯", "Best Buy": "💻", "Apple": "🍎", Walmart: "🛒" };
+    onAddNew({ id: `gc${Date.now()}`, store: form.store, balance: parseFloat(form.balance), expiration: form.expiration || null, type: form.type, icon: icons[form.store] || "🎁" });
+    setForm({ store: "", balance: "", expiration: "", type: "Digital" });
+    setShowAddForm(false);
+  };
+
+  const giftTotal = giftCards.reduce((s, g) => s + g.balance, 0);
+  const expiringGift = giftCards.filter(g => g.expiration && Math.round((new Date(g.expiration) - new Date()) / 86400000) <= 60);
+
+  return (
+    <div className="mb-5">
+      <div className="flex items-center justify-between mb-3">
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold flex-1 mr-2 text-purple-600 bg-purple-50 border-purple-200`}>
+          <Ico size={12}><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></Ico> Gift Cards &amp; Store Credits
+          <span className="ml-auto bg-white rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold">{giftCards.length}</span>
+        </div>
+        <button onClick={() => setShowAddForm(!showAddForm)}
+          className="text-xs text-purple-600 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1.5 font-semibold hover:bg-purple-100 shrink-0">
+          + Add
+        </button>
+      </div>
+
+      {expiringGift.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3 flex items-center gap-2">
+          <span className="text-amber-500"><Ico size={14}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Ico></span>
+          <p className="text-xs text-amber-700 font-medium">{expiringGift.length} gift card{expiringGift.length > 1 ? "s" : ""} expiring within 60 days — don't forget to use them!</p>
+        </div>
+      )}
+
+      {showAddForm && (
+        <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 mb-3 space-y-2">
+          <div className="text-xs font-semibold text-purple-700 mb-1">Add a gift card</div>
+          <input value={form.store} onChange={(e) => setForm({ ...form, store: e.target.value })} placeholder="Store name (e.g. Amazon)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white" />
+          <input type="number" value={form.balance} onChange={(e) => setForm({ ...form, balance: e.target.value })} placeholder="Balance ($)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white" />
+          <div className="flex gap-2">
+            <input type="date" value={form.expiration} onChange={(e) => setForm({ ...form, expiration: e.target.value })} className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white" />
+            <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="border border-slate-200 rounded-lg px-2 py-2 text-sm bg-white focus:outline-none">
+              <option>Digital</option><option>Physical</option>
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={handleAdd} className="flex-1 bg-purple-600 text-white text-sm font-medium py-2 rounded-lg hover:bg-purple-700">Save</button>
+            <button onClick={() => setShowAddForm(false)} className="border border-slate-200 text-slate-500 text-sm px-4 py-2 rounded-lg">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {giftCards.length === 0 ? (
+        <div className="bg-white rounded-xl border border-purple-100 p-5 text-center">
+          <div className="flex justify-center mb-2 text-purple-300"><Ico size={28}><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></Ico></div>
+          <p className="text-sm text-slate-500">No gift cards tracked yet</p>
+          <button onClick={() => setShowAddForm(true)} className="mt-2 text-xs text-purple-600 font-medium">+ Add your first gift card</button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="bg-white rounded-xl border border-purple-100 overflow-hidden">
+            {giftCards.map((gc, i) => {
+              const daysUntilExp = gc.expiration ? Math.round((new Date(gc.expiration) - new Date()) / 86400000) : null;
+              const expiring = daysUntilExp !== null && daysUntilExp <= 60;
+              return (
+                <div key={gc.id} className={`flex items-center gap-3 px-4 py-3 ${i < giftCards.length - 1 ? "border-b border-slate-50" : ""}`}>
+                  <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center text-xs font-black shrink-0">{gc.store.charAt(0)}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-slate-800">{gc.store}</div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-xs text-slate-400">{gc.type}</span>
+                      {gc.expiration && (
+                        <span className={`text-xs font-medium flex items-center gap-0.5 ${expiring ? "text-red-600" : "text-slate-400"}`}>
+                          {expiring && <Ico size={10}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></Ico>}
+                          {expiring ? `Exp ${daysUntilExp}d` : `exp ${new Date(gc.expiration).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="font-bold text-purple-600 text-base">${gc.balance.toFixed(2)}</span>
+                  <button onClick={() => onRemove(gc.id)} className="text-slate-300 hover:text-red-400 text-lg ml-1">×</button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="text-right text-xs text-slate-500 pr-1">Total: <span className="font-bold text-purple-600">${giftTotal.toFixed(2)}</span></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Ico({ children, size = 13 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {children}
+    </svg>
+  );
+}
+
+const CAT_PILLS = [
+  { id:"all",           label:"All",
+    icon:<Ico><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></Ico> },
+  { id:"travel",        label:"Travel",
+    icon:<Ico><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21 3 19 3c-1 0-2.5.5-3.5 1.5L12 8 3.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></Ico> },
+  { id:"dining",        label:"Dining",
+    icon:<Ico><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><line x1="7" y1="2" x2="7" y2="22"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></Ico> },
+  { id:"entertainment", label:"Entertain",
+    icon:<Ico><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></Ico> },
+  { id:"fitness",       label:"Fitness",
+    icon:<Ico><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></Ico> },
+  { id:"shopping",      label:"Shopping",
+    icon:<Ico><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></Ico> },
+  { id:"rideshare",     label:"Rideshare",
+    icon:<Ico><path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v9a2 2 0 0 1-2 2h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="14.5" cy="17.5" r="2.5"/></Ico> },
+  { id:"rewards",       label:"Rewards",
+    icon:<Ico><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></Ico> },
+  { id:"insurance",     label:"Protections",
+    icon:<Ico><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></Ico> },
+];
+
+// Category icons for benefit cards (size=20, outline SVG)
+const CAT_ICONS = {
+  travel:        <Ico size={20}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21 3 19 3c-1 0-2.5.5-3.5 1.5L12 8 3.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></Ico>,
+  dining:        <Ico size={20}><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><line x1="7" y1="2" x2="7" y2="22"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></Ico>,
+  entertainment: <Ico size={20}><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></Ico>,
+  fitness:       <Ico size={20}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></Ico>,
+  shopping:      <Ico size={20}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></Ico>,
+  rideshare:     <Ico size={20}><path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v9a2 2 0 0 1-2 2h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="14.5" cy="17.5" r="2.5"/></Ico>,
+  rewards:       <Ico size={20}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></Ico>,
+  insurance:     <Ico size={20}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></Ico>,
+};
+
+// ── Module-level classifiers — TRUE FOUR-WAY PARTITION ──────────────────────
+// Every non-protection benefit belongs to exactly one bucket:
+//   expiring | in_progress | unclaimed | claimed
+// Guarantees filter badge counts always sum to the "Active benefits" total.
+const isProtection   = (b) => b.category === "insurance" || (b.value === 0 && b.name.includes("Foreign"));
+const isComplete     = (b) => b.value > 0 && b.used >= b.value;
+const isMonthlyDue   = (b) => b.type === "monthly"     && b.value > 0 && b.used < b.value;
+const isSemiAnnDue   = (b) => b.type === "semi_annual" && b.value > 0 && b.used < b.value;
+// Expiring = ANY benefit (all types) with ≤30 days left and value remaining
+const isExpiring     = (b) => !isComplete(b) && b.expiresInDays <= 30 && b.used < b.value;
+const isActionNeeded = (b) => isExpiring(b);
+// Partially used, not expiring
+const isInProgress   = (b) => !isComplete(b) && !isExpiring(b) && b.used > 0 && b.used < b.value;
+// Everything else: not claimed, not expiring, not in-progress
+const isUnclaimed    = (b) => !isComplete(b) && !isExpiring(b) && !isInProgress(b);
+
+function BenefitsView({ benefits, trips, expandedTips, onToggleTips, onMarkUsed, onMarkPartial, card, giftCards, onRemoveGiftCard, onAddGiftCard }) {
+  const [filterCat,       setFilterCat]       = useState("all");
+  const [filterStatus,    setFilterStatus]    = useState("all");
+  const [highValueOnly,   setHighValueOnly]   = useState(false);
+  const [showProtections, setShowProtections] = useState(false);
+  const [sortBy,          setSortBy]          = useState("urgency"); // "urgency" | "value"
+  const [searchQuery,     setSearchQuery]     = useState("");
+  const [showSearch,      setShowSearch]      = useState(false);
+
+  const protectionPool = benefits.filter(isProtection);
+
+  // ── Category → base pool ──────────────────────────────────────────────────
+  const basePool =
+    filterCat === "all"       ? benefits.filter(b => !isProtection(b)) :
+    filterCat === "insurance" ? protectionPool :
+    benefits.filter(b => b.category === filterCat && !isProtection(b));
+
+  // ── High-value filter ─────────────────────────────────────────────────────
+  const hvPool = highValueOnly ? basePool.filter(b => b.value >= 50) : basePool;
+
+  // ── Search filter ─────────────────────────────────────────────────────────
+  const sq = searchQuery.trim().toLowerCase();
+  const searchPool = sq ? hvPool.filter(b => b.name.toLowerCase().includes(sq)) : hvPool;
+
+  // ── Status filter ─────────────────────────────────────────────────────────
+  const filteredPool =
+    filterStatus === "expiring"    ? searchPool.filter(isActionNeeded) :
+    filterStatus === "in_progress" ? searchPool.filter(isInProgress) :
+    filterStatus === "unclaimed"   ? searchPool.filter(isUnclaimed) :
+    filterStatus === "claimed"     ? searchPool.filter(isComplete) :
+    searchPool;
+
+  // ── Sort ──────────────────────────────────────────────────────────────────
+  const pool = sortBy === "value"
+    ? [...filteredPool].sort((a, b) => b.value - a.value)
+    : filteredPool;
+
+  // ── Section groups (used when sortBy="urgency") ───────────────────────────
+  const monthlyCreditsDue = pool.filter(isMonthlyDue);
+  // Expiring non-monthly (includes semi-annual with ≤30 days left)
+  const expiringSoon      = pool.filter(b => isExpiring(b) && !isMonthlyDue(b));
+  const inProgressItems   = pool.filter(isInProgress);
+  const notStarted        = pool.filter(isUnclaimed);
+  // Show "Claimed" section when on "All" or "Claimed" filter tabs
+  const complete          = (filterStatus === "all" || filterStatus === "claimed") ? pool.filter(isComplete) : [];
+
+  // ── Counts ────────────────────────────────────────────────────────────────
+  const getCatCount = (id) =>
+    id === "all"       ? benefits.filter(b => !isProtection(b)).length :
+    id === "insurance" ? protectionPool.length :
+    benefits.filter(b => b.category === id && !isProtection(b)).length;
+
+  // Status badge counts derived from searchPool (after search, before status filter).
+  // These four buckets are mutually exclusive and sum exactly to searchPool.length (= All count).
+  const statusCounts = {
+    expiring:    searchPool.filter(isActionNeeded).length,
+    in_progress: searchPool.filter(isInProgress).length,
+    unclaimed:   searchPool.filter(isUnclaimed).length,
+    claimed:     searchPool.filter(isComplete).length,
+  };
+
+  const totalUsed  = benefits.filter(b => !isProtection(b)).reduce((s, b) => s + b.used, 0);
+  const totalValue = benefits.filter(b => !isProtection(b) && b.value > 0).reduce((s, b) => s + b.value, 0);
+  const utilPct    = totalValue > 0 ? Math.round((totalUsed / totalValue) * 100) : 0;
+
+  // ── Score gauge vars ──────────────────────────────────────────────────────
+  const score      = calcHealthScore(benefits, card.annualFee);
+  const scoreRound = Math.round(score * 10) / 10;
+  const { label: scoreLbl } = scoreColor(score);
+  const arcColor   = score >= 8 ? "#10b981" : score >= 6 ? "#3b82f6" : score >= 4 ? "#f59e0b" : "#ef4444";
+  const GAUGE_R    = 34;
+  const GAUGE_CIRC = 2 * Math.PI * GAUGE_R;
+  const arcLen     = GAUGE_CIRC * (score / 10);
+
+  const renderCards = (list) => list.map((b) => (
+    <BenefitCard key={b.id} benefit={b} onMarkUsed={onMarkUsed} onMarkPartial={onMarkPartial}
+      expanded={expandedTips.has(b.id)} onToggleTips={onToggleTips} cardName={card.name} />
+  ));
+
+  const clearAll = () => { setFilterCat("all"); setFilterStatus("all"); setHighValueOnly(false); setSearchQuery(""); setShowSearch(false); setSortBy("urgency"); };
+
+  return (
+    <div>
+      {/* ── Card Health Header ── */}
+      <div className="mx-4 mb-3 bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="flex items-center gap-3 px-4 py-4">
+
+          {/* Circular gauge */}
+          <div className="relative shrink-0">
+            <svg width="88" height="88" viewBox="0 0 88 88">
+              {/* Track */}
+              <circle cx="44" cy="44" r={GAUGE_R} fill="none" stroke="#e2e8f0" strokeWidth="7" />
+              {/* Arc */}
+              <circle cx="44" cy="44" r={GAUGE_R} fill="none"
+                stroke={arcColor} strokeWidth="7" strokeLinecap="round"
+                strokeDasharray={`${arcLen.toFixed(2)} ${(GAUGE_CIRC - arcLen).toFixed(2)}`}
+                transform="rotate(-90 44 44)" />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-[26px] font-black text-slate-800 leading-none">{scoreRound}</span>
+              <span className="text-[11px] font-bold leading-none mt-1" style={{ color: arcColor }}>{scoreLbl}</span>
+            </div>
+          </div>
+
+          {/* Text block */}
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Card Health</div>
+            <div className="font-black text-slate-800 text-sm leading-snug truncate">{card.name}</div>
+            <div className="text-[11px] text-slate-400 mt-2">See Score tab for full breakdown →</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Dark navy hero card ── */}
+      <div className="mx-4 mb-4 rounded-2xl overflow-hidden" style={{ background: "linear-gradient(135deg, #1e3a5f 0%, #0f2440 100%)" }}>
+        <div className="flex items-stretch px-5 py-4">
+          {/* Left: Total Recovered */}
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-1">
+              <span style={{ color: "rgba(255,255,255,0.55)" }}><Ico size={13}><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></Ico></span>
+              <span className="text-xs font-medium" style={{ color: "rgba(255,255,255,0.65)" }}>Total Recovered</span>
+            </div>
+            <div className="text-[32px] font-black text-white leading-none">${totalUsed}</div>
+          </div>
+          {/* Divider */}
+          <div className="w-px mx-4 my-1" style={{ background: "rgba(255,255,255,0.15)" }} />
+          {/* Right: Utilized % */}
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-1">
+              <span style={{ color: "rgba(255,255,255,0.55)" }}><Ico size={13}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></Ico></span>
+              <span className="text-xs font-medium" style={{ color: "rgba(255,255,255,0.65)" }}>Utilized</span>
+            </div>
+            <div className="text-[32px] font-black text-white leading-none">{utilPct}%</div>
+            <div className="text-[10px] mt-0.5" style={{ color: "rgba(255,255,255,0.45)" }}>${totalUsed} of ${totalValue}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Expiring soon callout ── */}
+      {(() => {
+        const expiring = benefits
+          .filter(b => !isProtection(b) && b.used < b.value && b.value > 0 && b.expiresInDays <= 30)
+          .sort((a, b) => a.expiresInDays - b.expiresInDays);
+        if (expiring.length === 0) return null;
+        return (
+          <div className="mx-4 mb-4 bg-amber-50 border border-amber-200 rounded-2xl overflow-hidden">
+            <div className="flex items-center gap-2 px-4 pt-3 pb-2 border-b border-amber-100">
+              <span className="text-amber-500"><Ico size={15}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Ico></span>
+              <span className="font-bold text-amber-800 text-sm">Expiring Soon</span>
+              <span className="ml-auto text-[11px] font-semibold text-amber-500 bg-amber-100 px-2 py-0.5 rounded-full">{expiring.length}</span>
+            </div>
+            {expiring.map((b, i) => (
+              <div key={b.id} className={`flex items-center gap-3 px-4 py-2.5 ${i < expiring.length - 1 ? "border-b border-amber-100" : ""}`}>
+                <span className="shrink-0 text-amber-500">{(() => { const cc={travel:"text-blue-400",dining:"text-orange-400",entertainment:"text-purple-400",fitness:"text-green-500",shopping:"text-pink-400",rideshare:"text-indigo-400",rewards:"text-yellow-500",insurance:"text-slate-400"}; return <span className={cc[b.category]||"text-slate-400"}>{CAT_ICONS[b.category]||CAT_ICONS.insurance}</span>; })()}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-semibold text-slate-700 truncate">{b.name}</div>
+                  <div className={`text-[11px] font-medium mt-0.5 flex items-center gap-0.5 ${b.expiresInDays <= 7 ? "text-red-500" : "text-amber-600"}`}>
+                    {b.expiresInDays <= 7 && <Ico size={10}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></Ico>}
+                    {b.expiresInDays <= 7 ? `${b.expiresInDays}d left` : `${b.expiresInDays} days left`}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-sm font-black text-slate-800">${b.value - b.used}</div>
+                  <div className="text-[10px] text-slate-400">remaining</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
+      {/* ── Search bar (collapsible) ── */}
+      {showSearch && (
+        <div className="px-4 mb-2">
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-full px-3 py-2 shadow-sm">
+            <span className="text-slate-400"><Ico size={14}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></Ico></span>
+            <input
+              type="text"
+              placeholder="Search benefits..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              autoFocus
+              className="flex-1 text-sm text-slate-700 bg-transparent outline-none placeholder-slate-400"
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery("")} className="text-slate-400 hover:text-slate-600 text-sm font-bold">✕</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── CATEGORY row ── */}
+      <div className="relative mb-2">
+        <div className="flex items-center gap-2 pl-4 pr-10 overflow-x-auto pb-1" style={{scrollbarWidth:"none"}}>
+          <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest shrink-0 w-14 leading-tight">Category</span>
+          {/* Search toggle */}
+          <button onClick={() => { setShowSearch(s => !s); if (showSearch) setSearchQuery(""); }}
+            className={`shrink-0 w-7 h-7 rounded-full border flex items-center justify-center text-xs transition-all ${
+              showSearch || searchQuery ? "text-white border-transparent" : "bg-white border-slate-200 text-slate-400 hover:bg-slate-50"
+            }`}
+            style={showSearch || searchQuery ? { background: "#1e3a5f" } : {}}><Ico size={12}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></Ico></button>
+          {CAT_PILLS.map(cat => {
+            const count = getCatCount(cat.id);
+            if (cat.id !== "all" && count === 0) return null;
+            const active = filterCat === cat.id;
+            return (
+              <button key={cat.id} onClick={() => { setFilterCat(cat.id); setFilterStatus("all"); setHighValueOnly(false); }}
+                className={`flex items-center gap-1.5 shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition-all ${
+                  active
+                    ? "text-white border-transparent shadow-sm"
+                    : "bg-white text-slate-500 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                }`}
+                style={active ? { background: "#1e3a5f" } : {}}>
+                <span className={active ? "text-white/80" : "text-slate-400"}>{cat.icon}</span>
+                <span>{cat.label}</span>
+                {!active && <span className="text-[10px] font-medium text-slate-400">{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="absolute right-0 top-0 h-full w-8 bg-gradient-to-l from-slate-50 to-transparent pointer-events-none" />
+      </div>
+
+      {/* ── URGENCY row ── */}
+      <div className="relative mb-4">
+        <div className="flex items-center gap-2 pl-4 pr-10 overflow-x-auto pb-1" style={{scrollbarWidth:"none"}}>
+          <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest shrink-0 w-14 leading-tight">Urgency</span>
+          {[
+            { id:"all",         label:"All",         count: searchPool.length,
+              icon:<Ico><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></Ico> },
+            { id:"expiring",    label:"Expiring",    count: statusCounts.expiring,
+              icon:<Ico><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Ico> },
+            { id:"in_progress", label:"In Progress", count: statusCounts.in_progress,
+              icon:<Ico><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></Ico> },
+            { id:"unclaimed",   label:"Available",   count: statusCounts.unclaimed,
+              icon:<Ico><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></Ico> },
+            { id:"claimed",     label:"Claimed",     count: statusCounts.claimed,
+              icon:<Ico><polyline points="20 6 9 17 4 12"/></Ico> },
+          ].map(s => {
+            const active = filterStatus === s.id;
+            if (s.id !== "all" && s.count === 0) return null;
+            return (
+              <button key={s.id} onClick={() => setFilterStatus(s.id)}
+                style={active ? { background: "#1e3a5f", borderColor: "#1e3a5f" } : {}}
+                className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                  active ? "text-white" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                }`}>
+                <span className={active ? "text-white/80" : "text-slate-400"}>{s.icon}</span>
+                {s.label}
+                <span className={`text-[10px] font-medium ${active ? "text-white/60" : "text-slate-400"}`}>{s.count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="absolute right-0 top-0 h-full w-8 bg-gradient-to-l from-slate-50 to-transparent pointer-events-none" />
+      </div>
+
+      {/* ── Sort bar ── */}
+      <div className="px-4 mb-3 flex items-center justify-between">
+        <span className="text-[11px] text-slate-400">{pool.length} benefit{pool.length !== 1 ? "s" : ""}</span>
+        <button onClick={() => setSortBy(sortBy === "value" ? "urgency" : "value")}
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+            sortBy === "value" ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+          }`}>
+          {sortBy === "value" ? "↓ Highest Value" : "↕ Sort by Value"}
+        </button>
+      </div>
+
+      <div className="px-4 pb-32">
+        {/* Empty state */}
+        {pool.length === 0 && (
+          <div className="text-center py-10 text-slate-400">
+            <div className="flex justify-center mb-3"><Ico size={36}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></Ico></div>
+            <p className="text-sm font-medium">{searchQuery ? `No results for "${searchQuery}"` : "No benefits match these filters"}</p>
+            <button onClick={clearAll} className="mt-3 text-xs text-blue-600 font-medium">Clear all filters</button>
+          </div>
+        )}
+
+        {/* ── Value-sorted flat list ── */}
+        {sortBy === "value" && pool.length > 0 && (
+          <div className="mb-5">
+            <SectionHeader title="↓ Highest Value First" count={pool.length} color="indigo" />
+            {renderCards(pool)}
+          </div>
+        )}
+
+        {/* ── Urgency-grouped sections (default sort) ── */}
+        {sortBy !== "value" && (
+          <>
+            {/* 🔄 Monthly credits due this cycle */}
+            {monthlyCreditsDue.length > 0 && (
+              <div className="mb-5">
+                <SectionHeader title="Monthly Credits" count={monthlyCreditsDue.length} color="blue" />
+                {renderCards(monthlyCreditsDue)}
+              </div>
+            )}
+
+            {/* ⚠️ Expiring soon (non-monthly — includes semi-annual within 30 days) */}
+            {expiringSoon.length > 0 && (
+              <div className="mb-5">
+                <SectionHeader title="Expiring Soon" count={expiringSoon.length} color="red" />
+                {renderCards(expiringSoon)}
+              </div>
+            )}
+
+            {/* 🟡 In Progress */}
+            {inProgressItems.length > 0 && (
+              <div className="mb-5">
+                <SectionHeader title="In Progress" count={inProgressItems.length} color="amber" />
+                {renderCards(inProgressItems)}
+              </div>
+            )}
+
+            {/* 🔵 Not Yet Claimed */}
+            {notStarted.length > 0 && (
+              <div className="mb-5">
+                <SectionHeader title="Available" count={notStarted.length} color="blue" />
+                {renderCards(notStarted)}
+              </div>
+            )}
+
+            {/* ✅ Claimed */}
+            {complete.length > 0 && (
+              <div className="mb-5">
+                <SectionHeader title="Claimed" count={complete.length} color="green" />
+                {renderCards(complete)}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ── Protections accordion ── */}
+        {filterCat === "all" && filterStatus === "all" && !highValueOnly && protectionPool.length > 0 && (
+          <div className="mb-5">
+            <button onClick={() => setShowProtections(!showProtections)}
+              className="w-full flex items-center justify-between px-3 py-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-400"><Ico size={14}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></Ico></span>
+                <span className="text-xs font-semibold text-slate-600">Travel Protections &amp; Insurance</span>
+                <span className="bg-slate-200 text-slate-500 text-[10px] font-bold rounded-full px-1.5 py-0.5">{protectionPool.length}</span>
+              </div>
+              <span className="text-slate-400 text-xs">{showProtections ? "▲ hide" : "▼ show"}</span>
+            </button>
+            {showProtections && (
+              <div className="mt-2">
+                {protectionPool.map((b) => (
+                  <BenefitCard key={b.id} benefit={b} onMarkUsed={onMarkUsed} onMarkPartial={onMarkPartial}
+                    expanded={expandedTips.has(b.id)} onToggleTips={onToggleTips} cardName={card.name} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── Gift Cards ── */}
+        <div className="mt-2 pt-5 border-t-2 border-dashed border-slate-200">
+          <GiftCardsInline giftCards={giftCards} onRemove={onRemoveGiftCard} onAddNew={onAddGiftCard} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ScoreView({ benefits, card }) {
+  const [showScoreInfo, setShowScoreInfo] = useState(false);
+  const score   = calcHealthScore(benefits, card.annualFee);
+  const rounded = Math.round(score * 10) / 10;
+  const { bg, text, label } = scoreColor(score);
+
+  const totalValue     = benefits.reduce((s, b) => s + b.value, 0);
+  const totalUsed      = benefits.reduce((s, b) => s + b.used,  0);
+  const highValue      = benefits.filter((b) => b.value >= 50);
+  const highValueUsed  = highValue.filter((b) => b.used > 0);
+  const expiringUnused = benefits.filter((b) => b.expiresInDays <= 30).reduce((s, b) => s + (b.value - b.used), 0);
+
+  const utilRate  = totalValue > 0 ? Math.round((totalUsed / totalValue) * 100) : 0;
+  const feeEff    = card.annualFee > 0 ? Math.min(100, Math.round((totalUsed / card.annualFee) * 100)) : 0;
+  const hvRate    = highValue.length > 0 ? Math.round((highValueUsed.length / highValue.length) * 100) : 0;
+  const expRisk   = totalValue > 0 ? Math.max(0, Math.round((1 - expiringUnused / totalValue) * 100)) : 100;
+  const netCost   = card.annualFee - totalUsed;
+  const percentile = Math.min(99, Math.round(score * 9 + 10));
+
+  const factors = [
+    { label: "Utilization Rate",      weight: "40%", value: utilRate, desc: "% of total benefit value used",   color: "bg-blue-400"    },
+    { label: "Fee Efficiency",         weight: "30%", value: feeEff,   desc: "Value recovered vs. annual fee",  color: "bg-purple-400"  },
+    { label: "High-Value Benefits",    weight: "20%", value: hvRate,   desc: "Major benefits ($50+) activated", color: "bg-amber-400"   },
+    { label: "Expiration Risk",        weight: "10%", value: expRisk,  desc: "Value protected from expiring",   color: "bg-emerald-400" },
+  ];
+
+  const recs = [];
+  if (utilRate < 50)        recs.push("Mark benefits as used when you claim them to track your real utilization.");
+  if (expiringUnused > 0)   recs.push(`$${expiringUnused} in benefits expire within 30 days — use them first!`);
+  if (hvRate < 60)          recs.push("Activate high-value benefits like Priority Pass and Global Entry to boost your score.");
+  if (feeEff < 100)         recs.push(`You need $${Math.max(0, card.annualFee - totalUsed)} more in benefits to break even on your $${card.annualFee} annual fee.`);
+
+  return (
+    <>
+    <div className="px-4 pb-24">
+      <div className={`rounded-2xl p-6 mb-6 text-center ${scoreColor(score).light} border ${scoreColor(score).border}`}>
+        <div className="text-6xl font-black text-slate-800 mb-1">{rounded}<span className="text-2xl font-semibold text-slate-400">/10</span></div>
+        <div className={`text-lg font-bold ${text} mb-1`}>{label}</div>
+        <div className="flex items-center justify-center gap-1.5 text-sm text-slate-500">
+          Your card health score
+          <button onClick={() => setShowScoreInfo(true)}
+            className="w-5 h-5 rounded-full bg-white/70 border border-slate-200 text-slate-400 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 flex items-center justify-center text-[11px] font-black transition-colors"
+            title="How is this calculated?">ℹ</button>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          <div><div className="text-lg font-bold text-slate-700">{utilRate}%</div><div className="text-xs text-slate-500">Utilization</div></div>
+          <div><div className={`text-lg font-bold ${netCost <= 0 ? "text-emerald-600" : "text-slate-700"}`}>${Math.abs(netCost)}</div><div className="text-xs text-slate-500">{netCost <= 0 ? "Net gain" : "Net cost"}</div></div>
+          <div><div className="text-lg font-bold text-slate-700">Top {100 - percentile}%</div><div className="text-xs text-slate-500">vs. users</div></div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-4">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold text-slate-800 text-sm">Score Breakdown</h3>
+          <button onClick={() => setShowScoreInfo(true)} className="text-xs text-blue-600 font-semibold hover:text-blue-800 flex items-center gap-1">
+            <span className="w-4 h-4 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-[10px] font-black">ℹ</span>
+            How is this calculated?
+          </button>
+        </div>
+        {factors.map((f) => (
+          <div key={f.label} className="mb-4 last:mb-0">
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="font-medium text-slate-700">{f.label}</span>
+              <div className="flex items-center gap-2"><span className="text-slate-400">{f.weight} weight</span><span className="font-bold text-slate-800">{f.value}%</span></div>
+            </div>
+            <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div className={`h-full rounded-full transition-all ${f.color}`} style={{ width: `${f.value}%` }} />
+            </div>
+            <div className="text-xs text-slate-400 mt-1">{f.desc}</div>
+          </div>
+        ))}
+      </div>
+
+      {recs.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-4">
+          <h3 className="font-semibold text-slate-800 text-sm mb-3">Recommendations</h3>
+          {recs.map((r, i) => (
+            <div key={i} className="flex gap-2 items-start mb-3 last:mb-0">
+              <span className="text-amber-500 text-sm shrink-0">→</span>
+              <p className="text-sm text-slate-700 leading-relaxed">{r}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4">
+        <h3 className="font-semibold text-slate-800 text-sm mb-3">Card Economics</h3>
+        <div className="space-y-2">
+          <div className="flex justify-between text-sm"><span className="text-slate-500">Annual fee</span><span className="font-medium text-slate-800">${card.annualFee}</span></div>
+          <div className="flex justify-between text-sm"><span className="text-slate-500">Benefits used so far</span><span className="font-medium text-emerald-600">${totalUsed}</span></div>
+          <div className="h-px bg-slate-100 my-1" />
+          <div className="flex justify-between text-sm font-semibold">
+            <span className="text-slate-700">Effective annual cost</span>
+            <span className={netCost <= 0 ? "text-emerald-600" : "text-slate-800"}>{netCost <= 0 ? `+$${Math.abs(netCost)} net gain` : `$${netCost} net cost`}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {/* ── Score Info Bottom Sheet ── */}
+    {showScoreInfo && (
+      <div className="fixed inset-0 z-50 flex flex-col justify-end" onClick={() => setShowScoreInfo(false)}>
+        <div className="absolute inset-0 bg-black/50" />
+        <div className="relative bg-white rounded-t-3xl max-h-[90vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
+
+          {/* Sticky header */}
+          <div className="sticky top-0 bg-white z-10 pt-3 pb-4 px-5 border-b border-slate-100">
+            <div className="flex justify-center mb-3">
+              <div className="w-10 h-1 bg-slate-200 rounded-full" />
+            </div>
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-base font-black text-slate-800">How Your Score Is Calculated</h2>
+                <p className="text-xs text-slate-400 mt-0.5">A weighted composite of 4 factors, scored 0–10</p>
+              </div>
+              <button onClick={() => setShowScoreInfo(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 text-sm font-bold transition-colors shrink-0 mt-0.5">✕</button>
+            </div>
+          </div>
+
+          <div className="px-5 pt-5 pb-10">
+
+            {/* Formula block */}
+            <div className="bg-slate-900 rounded-2xl p-4 mb-5">
+              <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-2 text-center">Score Formula</p>
+              <p className="text-white font-mono text-sm text-center leading-relaxed">
+                Score = (U×0.4 + F×0.3 + H×0.2 + E×0.1) × 10
+              </p>
+              <div className="grid grid-cols-2 gap-2 mt-4">
+                {[
+                  { key:"U", label:"Utilization",   weight:"× 40%", color:"bg-blue-500"    },
+                  { key:"F", label:"Fee Efficiency", weight:"× 30%", color:"bg-purple-500"  },
+                  { key:"H", label:"High-Value",     weight:"× 20%", color:"bg-amber-500"   },
+                  { key:"E", label:"Expiry Risk",    weight:"× 10%", color:"bg-emerald-500" },
+                ].map(f => (
+                  <div key={f.key} className="bg-white/10 rounded-xl px-3 py-2 flex items-center gap-2">
+                    <span className={`w-6 h-6 rounded-lg ${f.color} text-white text-xs font-black flex items-center justify-center shrink-0`}>{f.key}</span>
+                    <div>
+                      <div className="text-white text-xs font-semibold leading-none">{f.label}</div>
+                      <div className="text-slate-400 text-[10px] mt-0.5">{f.weight}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Factor details */}
+            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Factor Details</h3>
+            <div className="space-y-3 mb-6">
+              {[
+                {
+                  key:"U", label:"Utilization Rate", weight:"40%",
+                  color:"bg-blue-500", light:"bg-blue-50 border-blue-100", textCls:"text-blue-700",
+                  value: utilRate,
+                  formula: "Benefits claimed ÷ Total benefit value",
+                  what: "Measures how much of your total available benefit value you've actually claimed this period.",
+                  tip: "Marking benefits as used — even partially — immediately lifts this score.",
+                  live: `$${totalUsed} claimed ÷ $${totalValue} available = ${utilRate}%`,
+                },
+                {
+                  key:"F", label:"Fee Efficiency", weight:"30%",
+                  color:"bg-purple-500", light:"bg-purple-50 border-purple-100", textCls:"text-purple-700",
+                  value: feeEff,
+                  formula: "Value recovered ÷ Annual fee (capped at 100%)",
+                  what: "Tracks how well you're offsetting the card's annual fee with the benefits you claim.",
+                  tip: "Once you recover the full annual fee in benefits, this factor hits 100%.",
+                  live: `$${totalUsed} recovered ÷ $${card.annualFee} annual fee = ${feeEff}%`,
+                },
+                {
+                  key:"H", label:"High-Value Benefits", weight:"20%",
+                  color:"bg-amber-500", light:"bg-amber-50 border-amber-100", textCls:"text-amber-700",
+                  value: hvRate,
+                  formula: "$50+ benefits activated ÷ Total $50+ benefits",
+                  what: "Checks whether you're using the card's biggest-dollar perks — the ones that actually move the needle.",
+                  tip: "Lounge access, travel credits, Global Entry, and hotel credits drive this most.",
+                  live: `${highValueUsed.length} of ${highValue.length} major benefits ($50+) activated = ${hvRate}%`,
+                },
+                {
+                  key:"E", label:"Expiration Risk", weight:"10%",
+                  color:"bg-emerald-500", light:"bg-emerald-50 border-emerald-100", textCls:"text-emerald-700",
+                  value: expRisk,
+                  formula: "1 − (expiring unclaimed ÷ total value)",
+                  what: "How protected you are from losing unclaimed benefit value to expiry in the next 30 days.",
+                  tip: "Check the Expiring Soon section regularly — even one missed credit drops this.",
+                  live: expiringUnused > 0
+                    ? `$${expiringUnused} expiring unclaimed → ${expRisk}% protected`
+                    : "Nothing expiring in 30 days — 100% protected",
+                },
+              ].map(f => (
+                <div key={f.key} className={`rounded-2xl border p-4 ${f.light}`}>
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <span className={`w-8 h-8 rounded-xl ${f.color} text-white text-sm font-black flex items-center justify-center shrink-0`}>{f.key}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-sm font-bold ${f.textCls}`}>{f.label}</div>
+                      <div className="text-xs text-slate-400">{f.weight} of total score</div>
+                    </div>
+                    <div className={`text-2xl font-black ${f.textCls} shrink-0`}>{f.value}%</div>
+                  </div>
+                  {/* Progress bar */}
+                  <div className="h-2 bg-white/60 rounded-full overflow-hidden mb-3">
+                    <div className={`h-full rounded-full ${f.color}`} style={{ width:`${f.value}%` }} />
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed mb-2">{f.what}</p>
+                  {/* Formula */}
+                  <div className="bg-white/70 rounded-lg px-2.5 py-1.5 mb-2 flex items-center gap-1.5">
+                    <span className="text-[10px] font-black text-slate-400 shrink-0">fx</span>
+                    <code className="text-[11px] text-slate-600">{f.formula}</code>
+                  </div>
+                  {/* Live value */}
+                  <div className="flex items-start gap-1.5 mb-1">
+                    <span className="text-slate-400 shrink-0 mt-0.5"><Ico size={11}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></Ico></span>
+                    <p className="text-[11px] text-slate-500 italic">{f.live}</p>
+                  </div>
+                  {/* Tip */}
+                  <div className="flex items-start gap-1.5">
+                    <span className="text-amber-400 shrink-0 mt-0.5"><Ico size={11}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></Ico></span>
+                    <p className="text-[11px] text-slate-400">{f.tip}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Score ranges */}
+            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Score Ranges</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { min:0, max:4,  label:"Poor",      desc:"Lots of value unclaimed",      dot:"bg-red-500",     ring:"ring-red-300",     bg:"bg-red-50 border-red-200",       textCls:"text-red-700"     },
+                { min:4, max:6,  label:"Fair",      desc:"Good start, keep going",        dot:"bg-amber-500",   ring:"ring-amber-300",   bg:"bg-amber-50 border-amber-200",   textCls:"text-amber-700"   },
+                { min:6, max:8,  label:"Good",      desc:"Above-average card usage",      dot:"bg-blue-500",    ring:"ring-blue-300",    bg:"bg-blue-50 border-blue-200",     textCls:"text-blue-700"    },
+                { min:8, max:10, label:"Excellent", desc:"Maximizing your card's value",  dot:"bg-emerald-500", ring:"ring-emerald-300", bg:"bg-emerald-50 border-emerald-200", textCls:"text-emerald-700" },
+              ].map(r => {
+                const isCurrent = rounded >= r.min && (r.max === 10 ? rounded <= 10 : rounded < r.max);
+                return (
+                  <div key={r.label} className={`border rounded-xl px-3 py-2.5 ${r.bg} ${isCurrent ? `ring-2 ${r.ring}` : ""}`}>
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span className={`w-2 h-2 rounded-full ${r.dot} shrink-0`} />
+                      <span className={`text-xs font-bold ${r.textCls}`}>{r.label}</span>
+                      {isCurrent && <span className="ml-auto text-[9px] font-black bg-white rounded-full px-1.5 py-0.5 text-slate-500">YOU</span>}
+                    </div>
+                    <div className={`text-[10px] ${r.textCls} opacity-70`}>{r.min}–{r.max} · {r.desc}</div>
+                  </div>
+                );
+              })}
+            </div>
+
+          </div>
+        </div>
+      </div>
+    )}
+    </>
+  );
+}
+
+function TripsView({ trips, onAddTrip, onDeleteTrip }) {
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ destination: "", date: "", airport: "" });
+
+  const handleAdd = () => {
+    if (!form.destination || !form.date) return;
+    const daysUntil = Math.round((new Date(form.date) - new Date()) / 86400000);
+    onAddTrip({ id: `t${Date.now()}`, destination: form.destination, departureDate: form.date, airport: form.airport.toUpperCase(), daysUntil });
+    setForm({ destination: "", date: "", airport: "" });
+    setShowForm(false);
+  };
+
+  return (
+    <div className="px-4 pb-24">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="font-semibold text-slate-800">Upcoming Trips</h2>
+        <button onClick={() => setShowForm(!showForm)} className="text-white text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: "#1e3a5f" }}>+ Add Trip</button>
+      </div>
+
+      {showForm && (
+        <div className="bg-white rounded-xl border border-blue-200 shadow-sm p-4 mb-4 space-y-3">
+          <h3 className="font-medium text-sm text-slate-800">Add a Trip</h3>
+          <input value={form.destination} onChange={(e) => setForm({ ...form, destination: e.target.value })} placeholder="Destination (e.g. Maui, Hawaii)" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+          <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+          <input value={form.airport} onChange={(e) => setForm({ ...form, airport: e.target.value })} placeholder="Departure airport code (e.g. OGG)" maxLength={3} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+          <div className="flex gap-2">
+            <button onClick={handleAdd} className="text-white text-sm font-medium px-4 py-2 rounded-lg flex-1" style={{ background: "#1e3a5f" }}>Save Trip</button>
+            <button onClick={() => setShowForm(false)} className="border border-slate-200 text-slate-600 text-sm px-4 py-2 rounded-lg">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {trips.length === 0 && !showForm && (
+        <div className="text-center py-12 text-slate-400">
+          <div className="flex justify-center mb-3"><Ico size={42}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21 3 19 3c-1 0-2.5.5-3.5 1.5L12 8 3.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></Ico></div>
+          <div className="font-medium text-slate-500">No trips planned yet</div>
+          <div className="text-sm mt-1">Add a trip to get personalized benefit reminders</div>
+        </div>
+      )}
+
+      {trips.map((trip) => {
+        const intel = DESTINATION_INTEL[trip.airport];
+        return (
+          <div key={trip.id} className="mb-5">
+
+            {/* ── Trip header ── */}
+            <div className="rounded-2xl overflow-hidden mb-2" style={{ background: "linear-gradient(135deg, #1e3a5f 0%, #0f2440 100%)" }}>
+              <div className="px-4 py-3.5 flex items-start justify-between">
+                <div>
+                  <div className="font-black text-white text-base leading-tight">{trip.destination}</div>
+                  <div className="text-blue-200 text-xs mt-0.5">{new Date(trip.departureDate).toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric" })}</div>
+                  {trip.airport && (
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      <span className="text-[10px] font-bold text-white bg-white/20 px-2 py-0.5 rounded-full tracking-widest">{trip.airport}</span>
+                      <span className="text-blue-300"><Ico size={10}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21 3 19 3c-1 0-2.5.5-3.5 1.5L12 8 3.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></Ico></span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${trip.daysUntil <= 14 ? "bg-red-500/30 text-red-200" : trip.daysUntil <= 30 ? "bg-amber-400/30 text-amber-200" : "bg-white/15 text-blue-100"}`}>{trip.daysUntil}d away</span>
+                  <button onClick={() => onDeleteTrip(trip.id)} className="text-white/30 hover:text-red-300 text-xl leading-none">×</button>
+                </div>
+              </div>
+            </div>
+
+            {/* ── Trip Playbook ── */}
+            {intel ? (
+              <div className="space-y-2">
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1 mb-1">Trip Playbook · {trip.airport}</div>
+
+                {/* Lounge insight */}
+                <div className={`rounded-2xl p-3.5 flex gap-3 items-start border ${intel.lounge.count > 0 ? "bg-blue-50 border-blue-100" : "bg-amber-50 border-amber-100"}`}>
+                  <span className={`shrink-0 mt-0.5 ${intel.lounge.count > 0 ? "text-blue-400" : "text-amber-400"}`}><Ico size={20}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21 3 19 3c-1 0-2.5.5-3.5 1.5L12 8 3.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></Ico></span>
+                  <div className="flex-1 min-w-0">
+                    <div className={`text-xs font-bold mb-1 ${intel.lounge.count > 0 ? "text-blue-700" : "text-amber-700"}`}>
+                      {intel.lounge.count > 0
+                        ? `${intel.lounge.count} Priority Pass Lounge${intel.lounge.count !== 1 ? "s" : ""} at ${trip.airport}`
+                        : intel.lounge.label}
+                    </div>
+                    <div className={`text-[11px] leading-relaxed ${intel.lounge.count > 0 ? "text-blue-600" : "text-amber-600"}`}>{intel.lounge.note}</div>
+                    {intel.lounge.hub && (
+                      <div className="text-[10px] text-amber-600 font-semibold mt-1.5 bg-amber-100 inline-flex items-center gap-1 px-2 py-0.5 rounded-full"><Ico size={9}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></Ico> {intel.lounge.hub}</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Hotel credits */}
+                {intel.hotels.length > 0 && (
+                  <div className="rounded-2xl p-3.5 flex gap-3 items-start bg-emerald-50 border border-emerald-100">
+                    <span className="shrink-0 mt-0.5 text-emerald-500"><Ico size={20}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></Ico></span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-bold text-emerald-700 mb-2">Use Your Hotel Credits in {intel.city.split(",")[0]}</div>
+                      {intel.hotels.map((h, i) => (
+                        <div key={i} className={`${i < intel.hotels.length - 1 ? "mb-2 pb-2 border-b border-emerald-100" : ""}`}>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[11px] font-semibold text-slate-800">{h.name}</span>
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${h.type === "FHR" ? "bg-yellow-100 text-yellow-700" : "bg-emerald-100 text-emerald-700"}`}>{h.type}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">{h.why}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Lyft */}
+                {intel.lyft && (
+                  <div className="rounded-2xl p-3.5 flex gap-3 items-start bg-indigo-50 border border-indigo-100">
+                    <span className="shrink-0 mt-0.5 text-indigo-500"><Ico size={20}><path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v9a2 2 0 0 1-2 2h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="14.5" cy="17.5" r="2.5"/></Ico></span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-bold text-indigo-700 mb-0.5">
+                        {intel.lyft.available ? "Use Lyft — Earn 10x Points" : "Rides at This Destination"}
+                      </div>
+                      <div className="text-[11px] text-indigo-600 leading-relaxed">{intel.lyft.note}</div>
+                    </div>
+                  </div>
+                )}
+
+                {/* StubHub events */}
+                {intel.events && (
+                  <div className="rounded-2xl p-3.5 flex gap-3 items-start bg-purple-50 border border-purple-100">
+                    <span className="shrink-0 mt-0.5 text-purple-500"><Ico size={20}><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></Ico></span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-bold text-purple-700 mb-0.5">StubHub Credit — Events in {intel.city.split(",")[0]}</div>
+                      <div className="text-[11px] text-purple-600 leading-relaxed mb-2">{intel.events.note}</div>
+                      <div className="flex flex-wrap gap-1">
+                        {intel.events.venues.map((v, i) => (
+                          <span key={i} className="text-[10px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-medium">{v}</span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Pro tips */}
+                {intel.extras && intel.extras.length > 0 && (
+                  <div className="rounded-2xl overflow-hidden border border-slate-100 bg-white">
+                    <div className="px-3.5 py-2 border-b border-slate-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Pro Tips</span>
+                    </div>
+                    {intel.extras.map((tip, i) => (
+                      <div key={i} className={`flex gap-3 items-start px-3.5 py-2.5 ${i < intel.extras.length - 1 ? "border-b border-slate-50" : ""}`}>
+                        <span className="text-slate-300 shrink-0 mt-0.5"><Ico size={12}><polyline points="9 18 15 12 9 6"/></Ico></span>
+                        <div className="text-[11px] text-slate-600 leading-relaxed">{tip.text}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Generic fallback for airports not in DESTINATION_INTEL */
+              <div className="space-y-2">
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1 mb-1">Trip Reminders</div>
+                {[
+                  { ico:<Ico size={20}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21 3 19 3c-1 0-2.5.5-3.5 1.5L12 8 3.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></Ico>, ic:"text-blue-400",   bg: "bg-blue-50 border-blue-100",     tc: "text-blue-700",   sc: "text-blue-600",   title: `Priority Pass Lounges at ${trip.airport}`, msg: "Check the Priority Pass app for lounge options at your airport — download before you fly so you have offline access." },
+                  { ico:<Ico size={20}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></Ico>,                                                                                                                                                                                                                                                            ic:"text-emerald-500", bg: "bg-emerald-50 border-emerald-100",tc: "text-emerald-700",sc: "text-emerald-600", title: "Use Your Hotel Credits",                  msg: "Check The Edit by Chase Travel for hotels at your destination and apply your $250 credit. Fine Hotels + Resorts properties also qualify." },
+                  { ico:<Ico size={20}><path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v9a2 2 0 0 1-2 2h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="14.5" cy="17.5" r="2.5"/></Ico>,                                                                                                                                                                                                               ic:"text-indigo-500", bg: "bg-indigo-50 border-indigo-100",  tc: "text-indigo-700", sc: "text-indigo-600",  title: "Earn 10x on Every Lyft Ride",            msg: "Use Lyft for all rides at your destination — earn 10x CSR points automatically, far better than any rental car reward." },
+                  { ico:<Ico size={20}><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></Ico>,                                                                                                                                                                                                                                    ic:"text-purple-500", bg: "bg-purple-50 border-purple-100",  tc: "text-purple-700", sc: "text-purple-600",  title: "StubHub Credit for Local Events",        msg: "Check StubHub for concerts, sports, or shows at your destination — use your $150 semi-annual credit toward tickets." },
+                  { ico:<Ico size={20}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></Ico>,                                                                                                                                                                                                                                                                                                                  ic:"text-slate-500",  bg: "bg-slate-50 border-slate-200",    tc: "text-slate-600",  sc: "text-slate-500",   title: "Rental Car Coverage Active",              msg: "Your CSR provides primary rental car coverage worldwide — always decline the rental company's CDW and save $15–30/day." },
+                ].map((tip, i) => (
+                  <div key={i} className={`rounded-2xl p-3.5 flex gap-3 items-start border ${tip.bg}`}>
+                    <span className={`shrink-0 mt-0.5 ${tip.ic}`}>{tip.ico}</span>
+                    <div>
+                      <div className={`text-xs font-bold mb-0.5 ${tip.tc}`}>{tip.title}</div>
+                      <div className={`text-[11px] ${tip.sc} leading-relaxed`}>{tip.msg}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SettingsView({ cardId, onSwitchCard, myCards, onAddCard }) {
+  const [emailEnabled, setEmailEnabled] = useState(true);
+  const [daysBefore,   setDaysBefore]   = useState("3");
+  const [digest,       setDigest]       = useState("immediate");
+
+  return (
+    <div className="px-4 pb-24">
+      <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-4">
+        <h3 className="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-1.5"><Ico size={13}><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></Ico> My Cards</h3>
+        {myCards.map((cId) => {
+          const c = ALL_CARDS[cId];
+          if (!c) return null;
+          return (
+            <button key={c.id} onClick={() => onSwitchCard(c.id)}
+              className={`w-full flex items-center gap-3 p-3 rounded-lg mb-2 border transition-all ${cardId === c.id ? "border-blue-300 bg-blue-50" : "border-slate-100 bg-slate-50 hover:bg-slate-100"}`}>
+              <div className={`w-10 h-7 rounded bg-gradient-to-br ${c.color} flex items-center justify-center shrink-0`}>
+                <span className="text-white text-xs font-black">{c.short.split(" ")[0]}</span>
+              </div>
+              <div className="text-left flex-1">
+                <div className="font-medium text-sm text-slate-800">{c.name}</div>
+                <div className="text-xs text-slate-400">${c.annualFee}/year</div>
+              </div>
+              {cardId === c.id && <span className="text-xs text-blue-600 font-semibold bg-blue-100 px-2 py-0.5 rounded-full">Active</span>}
+            </button>
+          );
+        })}
+        {Object.keys(ALL_CARDS).length > myCards.length && (
+          <button onClick={onAddCard}
+            className="w-full flex items-center gap-3 p-3 rounded-lg border border-dashed border-slate-200 text-slate-400 hover:border-indigo-300 hover:text-indigo-500 hover:bg-indigo-50/30 transition-all mt-1">
+            <div className="w-10 h-7 rounded border-2 border-dashed border-current flex items-center justify-center shrink-0 text-base font-bold">+</div>
+            <span className="text-sm font-medium">Add another card</span>
+          </button>
+        )}
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-4">
+        <h3 className="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-1.5"><Ico size={13}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></Ico> Notifications</h3>
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <div className="text-sm font-medium text-slate-700">Email reminders</div>
+            <div className="text-xs text-slate-400">Receive alerts before benefits expire</div>
+          </div>
+          <button onClick={() => setEmailEnabled(!emailEnabled)} className={`w-11 h-6 rounded-full transition-colors relative ${emailEnabled ? "bg-blue-500" : "bg-slate-300"}`}>
+            <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${emailEnabled ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+        </div>
+        <div className="mb-3">
+          <label className="text-sm font-medium text-slate-700 block mb-1.5">Remind me</label>
+          <select value={daysBefore} onChange={(e) => setDaysBefore(e.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
+            <option value="3">3 days before expiry</option><option value="7">7 days before expiry</option><option value="14">14 days before expiry</option>
+          </select>
+        </div>
+        <div>
+          <label className="text-sm font-medium text-slate-700 block mb-1.5">Frequency</label>
+          <select value={digest} onChange={(e) => setDigest(e.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
+            <option value="immediate">Immediate</option><option value="daily">Daily digest</option><option value="weekly">Weekly digest</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-4">
+        <h3 className="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-1.5"><Ico size={13}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></Ico> Account</h3>
+        <div className="space-y-2">
+          {["mdesai1195@gmail.com", "Change Password", "Export My Data", "Delete Account"].map((item, i) => (
+            <button key={i} className={`w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-50 text-sm border border-slate-100 flex items-center justify-between ${i === 3 ? "text-red-400" : "text-slate-700"}`}>
+              {item}{i > 0 && <span className={i === 3 ? "text-red-300" : "text-slate-300"}>›</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="text-center text-xs text-slate-400 pt-2 flex items-center justify-center gap-1">Benefit Recovery Tracker v1.0 · Made with <span className="text-red-400"><Ico size={10}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" fill="currentColor" stroke="none"/></Ico></span> for your wallet</div>
+    </div>
+  );
+}
+
+// ─── ADD CARD SHEET ───────────────────────────────────────────────────────────
+
+function AddCardSheet({ myCards, onAdd, onClose }) {
+  const [step,           setStep]           = React.useState("pick");   // "pick" | "connect"
+  const [selectedCard,   setSelectedCard]   = React.useState(null);
+  const [connectedBanks, setConnectedBanks] = React.useState(new Set());
+  const [connectingBank, setConnectingBank] = React.useState(null);
+
+  const available = Object.values(ALL_CARDS).filter(c => !myCards.includes(c.id));
+
+  const BANK_MAP = {
+    chase:      { name: "Chase",            color: "from-blue-700 to-blue-900",  cards: ["csr","csp"]       },
+    amex:       { name: "American Express", color: "from-gray-600 to-gray-900",  cards: ["amex","amexgold"] },
+    capitalone: { name: "Capital One",      color: "from-red-600 to-red-800",    cards: ["venturex"]        },
+  };
+
+  // Banks that issued the selected card
+  const issuersFor = (cardId) =>
+    Object.entries(BANK_MAP)
+      .filter(([, b]) => b.cards.includes(cardId))
+      .map(([id, b]) => ({ id, ...b }));
+
+  const handlePickCard = (cardId) => {
+    setSelectedCard(cardId);
+    setConnectedBanks(new Set());
+    setConnectingBank(null);
+    setStep("connect");
+  };
+
+  const handleConnectBank = (bankId) => {
+    if (connectedBanks.has(bankId) || connectingBank === bankId) return;
+    setConnectingBank(bankId);
+    setTimeout(() => {
+      setConnectedBanks(prev => new Set([...prev, bankId]));
+      setConnectingBank(null);
+    }, 1600);
+  };
+
+  const handleFinish = () => {
+    const importedUsage = {};
+    connectedBanks.forEach(bankId => {
+      const bankData = MOCK_IMPORTED_USAGE[bankId] || {};
+      Object.entries(bankData).forEach(([cardId, items]) => {
+        if (cardId === selectedCard) {
+          if (!importedUsage[cardId]) importedUsage[cardId] = [];
+          importedUsage[cardId].push(...items.filter(i => i.amount > 0));
+        }
+      });
+    });
+    onAdd(selectedCard, importedUsage);
+  };
+
+  const c = selectedCard ? ALL_CARDS[selectedCard] : null;
+  const totalFilled = [...connectedBanks].reduce((n, bankId) => {
+    const bankData = MOCK_IMPORTED_USAGE[bankId] || {};
+    return n + ((bankData[selectedCard] || []).filter(i => i.amount > 0).length);
+  }, 0);
+
+  return (
+    <div className="fixed inset-0 z-50">
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+
+      {/* Sheet — aligned to bottom of the max-w-md container */}
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md">
+      <div className="relative bg-white rounded-t-3xl w-full shadow-2xl">
+
+        {/* Drag handle */}
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="w-10 h-1 bg-slate-200 rounded-full" />
+        </div>
+
+        {/* ── STEP: pick ── */}
+        {step === "pick" && (
+          <>
+            <div className="px-5 py-4 flex items-start justify-between border-b border-slate-100">
+              <div>
+                <h2 className="text-base font-black text-slate-800">Add a Card</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Track benefits for another card in your wallet</p>
+              </div>
+              <button onClick={onClose}
+                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 text-sm font-bold shrink-0 mt-0.5">✕</button>
+            </div>
+            <div className="px-5 pt-4 pb-10 space-y-3 max-h-[70vh] overflow-y-auto">
+              {available.length === 0 ? (
+                <div className="text-center py-10 text-slate-400">
+                  <div className="flex justify-center mb-3"><Ico size={32}><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></Ico></div>
+                  <p className="text-sm font-medium text-slate-500">All cards added</p>
+                  <p className="text-xs mt-1">You've added every available card to your wallet</p>
+                </div>
+              ) : available.map(card => (
+                <button key={card.id} onClick={() => handlePickCard(card.id)}
+                  className="w-full flex items-center gap-4 p-4 rounded-2xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 bg-white transition-all text-left group">
+                  <div className={`w-14 h-9 rounded-xl bg-gradient-to-br ${card.color} flex items-center justify-center shrink-0 shadow-sm`}>
+                    <span className="text-white text-xs font-black">{card.short.split(" ")[0]}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-slate-800 text-sm leading-tight">{card.name}</div>
+                    <div className="text-xs text-slate-400 mt-0.5">{card.issuer} · ${card.annualFee}/yr annual fee</div>
+                  </div>
+                  <div className="w-7 h-7 rounded-full border-2 border-slate-200 group-hover:border-indigo-400 group-hover:bg-indigo-500 group-hover:text-white flex items-center justify-center text-slate-300 shrink-0 transition-all">
+                    <Ico size={14}><polyline points="9 18 15 12 9 6"/></Ico>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* ── STEP: connect bank ── */}
+        {step === "connect" && c && (
+          <>
+            {/* Header with back */}
+            <div className="px-5 py-4 flex items-center gap-3 border-b border-slate-100">
+              <button onClick={() => setStep("pick")}
+                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 shrink-0">
+                <Ico size={14}><polyline points="15 18 9 12 15 6"/></Ico>
+              </button>
+              <div className="flex-1">
+                <h2 className="text-base font-black text-slate-800">Connect Your Bank</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Auto-import used benefits for your {c.short}</p>
+              </div>
+              <button onClick={onClose}
+                className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 text-sm font-bold shrink-0">✕</button>
+            </div>
+
+            <div className="px-5 pt-4 pb-6 max-h-[72vh] overflow-y-auto space-y-4">
+
+              {/* Card mini-preview */}
+              <div className={`w-full h-16 rounded-2xl bg-gradient-to-br ${c.color} flex items-center px-5 gap-4 shadow-md`}>
+                <div className="flex-1">
+                  <div className="text-white font-black text-sm">{c.name}</div>
+                  <div className="text-white/70 text-xs mt-0.5">{c.issuer}</div>
+                </div>
+                <div className="text-white/80">
+                  <Ico size={22}><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></Ico>
+                </div>
+              </div>
+
+              {/* Security badge */}
+              <div className="flex items-center gap-2 px-3 py-2 bg-emerald-50 rounded-xl border border-emerald-100">
+                <span className="text-emerald-500"><Ico size={13}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></Ico></span>
+                <p className="text-xs text-emerald-700 font-medium">Read-only access · We never store your credentials</p>
+              </div>
+
+              {/* Bank connection cards */}
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Link your account</p>
+                {issuersFor(c.id).length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">No banks found for this card.</p>
+                ) : issuersFor(c.id).map(bank => {
+                  const isConnected  = connectedBanks.has(bank.id);
+                  const isConnecting = connectingBank === bank.id;
+                  const txCount      = (MOCK_IMPORTED_USAGE[bank.id]?.[c.id] || []).filter(i => i.amount > 0).length;
+                  return (
+                    <div key={bank.id} className="rounded-2xl border border-slate-100 overflow-hidden">
+                      {/* Bank row */}
+                      <div className="flex items-center gap-3 p-3">
+                        <div className={`w-10 h-7 rounded-lg bg-gradient-to-br ${bank.color} flex items-center justify-center shrink-0`}>
+                          <span className="text-white text-xs font-black">{bank.name.charAt(0)}</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-semibold text-slate-800">{bank.name}</div>
+                          {isConnected && <div className="text-xs text-emerald-600 font-medium">{txCount} benefit{txCount !== 1 ? "s" : ""} found</div>}
+                          {!isConnected && !isConnecting && <div className="text-xs text-slate-400">Tap to link via Plaid</div>}
+                          {isConnecting && <div className="text-xs text-indigo-500 font-medium">Connecting…</div>}
+                        </div>
+                        {isConnected ? (
+                          <div className="flex items-center gap-1 text-emerald-500 text-xs font-semibold shrink-0">
+                            <Ico size={14}><polyline points="20 6 9 17 4 12"/></Ico> Connected
+                          </div>
+                        ) : (
+                          <button onClick={() => handleConnectBank(bank.id)}
+                            disabled={isConnecting}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0
+                              ${isConnecting
+                                ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                                : "bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95"}`}>
+                            {isConnecting ? (
+                              <span className="flex items-center gap-1">
+                                <svg className="animate-spin w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                                  <path d="M21 12a9 9 0 1 1-6.219-8.56" strokeLinecap="round"/>
+                                </svg>
+                                Linking…
+                              </span>
+                            ) : "Connect"}
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Transaction preview (shown after connected) */}
+                      {isConnected && txCount > 0 && (
+                        <div className="border-t border-slate-50 bg-slate-50/60 px-3 py-2 space-y-1">
+                          {(MOCK_IMPORTED_USAGE[bank.id]?.[c.id] || []).filter(i => i.amount > 0).slice(0, 3).map(tx => (
+                            <div key={tx.id} className="flex items-center justify-between text-xs">
+                              <span className="text-slate-500 truncate mr-3">{tx.txLabel}</span>
+                              <span className="text-emerald-600 font-semibold shrink-0">${tx.amount} filled</span>
+                            </div>
+                          ))}
+                          {txCount > 3 && (
+                            <p className="text-xs text-slate-400 pt-0.5">+{txCount - 3} more benefits found</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* CTA buttons */}
+              <div className="pt-2 space-y-2">
+                <button onClick={handleFinish}
+                  className="w-full py-3.5 rounded-2xl font-bold text-sm transition-all active:scale-95 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md">
+                  {connectedBanks.size > 0 && totalFilled > 0
+                    ? `Add Card · ${totalFilled} benefit${totalFilled !== 1 ? "s" : ""} auto-filled`
+                    : "Add Card"}
+                </button>
+                {connectedBanks.size === 0 && (
+                  <button onClick={handleFinish}
+                    className="w-full py-2.5 rounded-2xl font-medium text-sm text-slate-400 hover:text-slate-600 transition-colors">
+                    Skip — I'll enter benefits manually
+                  </button>
+                )}
+              </div>
+
+            </div>
+          </>
+        )}
+
+      </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+
+function App() {
+  const [onboarded,    setOnboarded]    = useState(false);
+  const [myCards,      setMyCards]      = useState(["csr"]);
+  const [activeCard,   setActiveCard]   = useState("csr");
+  const [view,         setView]         = useState("benefits");
+  const [benefitsMap,  setBenefitsMap]  = useState(INITIAL_BENEFITS);
+  const [expandedTips, setExpandedTips] = useState(new Set());
+  const [toast,        setToast]        = useState(null);
+  const [trips,        setTrips]        = useState(INITIAL_TRIPS);
+  const [giftCards,    setGiftCards]    = useState(INITIAL_GIFT_CARDS);
+  const [showAddCard,  setShowAddCard]  = useState(false);
+
+  const handleOnboardingComplete = ({ cards, trips: newTrips, importedUsage = {} }) => {
+    setMyCards(cards);
+    setActiveCard(cards[0]);
+    setTrips(newTrips);
+    // Merge imported transaction data into benefitsMap
+    if (Object.keys(importedUsage).length > 0) {
+      setBenefitsMap(prev => {
+        const updated = { ...prev };
+        Object.entries(importedUsage).forEach(([cardId, items]) => {
+          if (updated[cardId]) {
+            updated[cardId] = updated[cardId].map(benefit => {
+              const imp = items.find(i => i.id === benefit.id);
+              if (imp) return { ...benefit, used: Math.max(benefit.used, imp.amount), imported: true };
+              return benefit;
+            });
+          }
+        });
+        return updated;
+      });
+    }
+    setOnboarded(true);
+  };
+
+  if (!onboarded) return <OnboardingFlow onComplete={handleOnboardingComplete} />;
+
+  const card     = ALL_CARDS[activeCard] || ALL_CARDS["csr"];
+  const benefits = benefitsMap[activeCard] || benefitsMap["csr"];
+  const score    = calcHealthScore(benefits, card.annualFee);
+  const { bg }   = scoreColor(score);
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleMarkUsed = (id) => {
+    const b = benefits.find((x) => x.id === id);
+    setBenefitsMap((prev) => ({ ...prev, [activeCard]: prev[activeCard].map((x) => x.id === id ? { ...x, used: x.value } : x) }));
+    showToast(`✓ ${b?.name} marked as used! +$${b ? b.value - b.used : 0} recovered`);
+  };
+
+  const handleMarkPartial = (id, amount) => {
+    setBenefitsMap((prev) => ({ ...prev, [activeCard]: prev[activeCard].map((x) => x.id === id ? { ...x, used: Math.min(x.value, x.used + amount) } : x) }));
+    showToast("Updated usage — keep going!");
+  };
+
+  const handleToggleTips = (id) => {
+    setExpandedTips((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  };
+
+  const handleAddCard = (cardId, importedUsage = {}) => {
+    setMyCards(prev => [...prev, cardId]);
+    setActiveCard(cardId);
+    setShowAddCard(false);
+    if (Object.keys(importedUsage).length > 0) {
+      setBenefitsMap(prev => {
+        const updated = { ...prev };
+        Object.entries(importedUsage).forEach(([cid, items]) => {
+          if (updated[cid]) {
+            updated[cid] = updated[cid].map(benefit => {
+              const imp = items.find(i => i.id === benefit.id);
+              if (imp) return { ...benefit, used: Math.max(benefit.used, imp.amount), imported: true };
+              return benefit;
+            });
+          }
+        });
+        return updated;
+      });
+      const totalFilled = Object.values(importedUsage).flat().filter(i => i.amount > 0).length;
+      showToast(`${ALL_CARDS[cardId]?.short} added · ${totalFilled} benefit${totalFilled !== 1 ? "s" : ""} auto-filled!`);
+    } else {
+      showToast(`${ALL_CARDS[cardId]?.short || cardId} added to your wallet!`);
+    }
+  };
+
+  const navItems = [
+    { id: "benefits", icon: "▦",  label: "Dashboard" },
+    { id: "score",    icon: "◎",  label: "Score"     },
+    { id: "trips",    icon: "✈",  label: "Trips"     },
+    { id: "settings", icon: "☰",  label: "Settings"  },
+  ];
+
+  return (
+    <div className="min-h-screen max-w-md mx-auto relative font-sans" style={{ background: "#f0f4f8" }}>
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+      {showAddCard && <AddCardSheet myCards={myCards} onAdd={handleAddCard} onClose={() => setShowAddCard(false)} />}
+
+      {/* Header */}
+      <div className="sticky top-0 z-30 bg-white border-b border-slate-100 shadow-sm">
+        <div className="px-4 py-3.5 flex items-center justify-between">
+          <div>
+            <div className="font-black text-slate-800 text-xl leading-none">Hello, Meg</div>
+            <div className="text-xs text-slate-400 mt-1">{benefits.filter(b => !isProtection(b)).length} active benefits</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <select value={activeCard} onChange={(e) => setActiveCard(e.target.value)}
+              className="border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
+              {myCards.map((cId) => ALL_CARDS[cId] && <option key={cId} value={cId}>{ALL_CARDS[cId].short}</option>)}
+            </select>
+            <button onClick={() => setShowAddCard(true)}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xl font-bold transition-opacity hover:opacity-80"
+              style={{ background: "#1e3a5f" }}
+              title="Add another card">+</button>
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="pt-2">
+        {view === "benefits" && (
+          <BenefitsView benefits={benefits} trips={trips} expandedTips={expandedTips} onToggleTips={handleToggleTips}
+            onMarkUsed={handleMarkUsed} onMarkPartial={handleMarkPartial} card={card}
+            giftCards={giftCards} onRemoveGiftCard={(id) => { setGiftCards((p) => p.filter((g) => g.id !== id)); showToast("Gift card removed"); }}
+            onAddGiftCard={(gc) => { setGiftCards((p) => [...p, gc]); showToast(`${gc.store} gift card added!`); }} />
+        )}
+        {view === "score"    && <ScoreView    benefits={benefits} card={card} />}
+        {view === "trips"    && <TripsView    trips={trips} onAddTrip={(t) => { setTrips((p) => [...p, t]); showToast(`Trip to ${t.destination} added!`); }} onDeleteTrip={(id) => setTrips((p) => p.filter((t) => t.id !== id))} />}
+        {view === "settings" && <SettingsView cardId={activeCard} onSwitchCard={setActiveCard} myCards={myCards} onAddCard={() => setShowAddCard(true)} />}
+      </div>
+
+      {/* Bottom Nav */}
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-100 z-30">
+        <div className="flex">
+          {navItems.map((item) => (
+            <button key={item.id} onClick={() => setView(item.id)}
+              className={`flex-1 flex flex-col items-center py-3 transition-colors ${view === item.id ? "" : "text-slate-400 hover:text-slate-500"}`}>
+              <span className={`text-lg font-bold ${view === item.id ? "" : ""}`} style={{ color: view === item.id ? "#1e3a5f" : undefined }}>{item.icon}</span>
+              <span className={`text-[11px] mt-0.5 font-semibold`} style={{ color: view === item.id ? "#1e3a5f" : "#94a3b8" }}>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script></body></html>
